@@ -49,10 +49,12 @@ public class FileMetadataRepository : IFileMetadataRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<FileMetadata>> GetStaleValidationsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
+    public async Task<List<FileMetadata>> GetStaleValidationsAsync(DateTime cutoffUtc, int maxCount = 100, CancellationToken cancellationToken = default)
     {
         return await _dbContext.FileMetadata
-            .Where(f => !f.IsDeleted && f.Status == FileStatus.PendingValidation && f.CreatedDate < cutoffUtc)
+            .Where(f => !f.IsDeleted && f.Status == FileStatus.PendingValidation && (f.UpdatedDate ?? f.CreatedDate) < cutoffUtc)
+            .OrderBy(f => f.UpdatedDate ?? f.CreatedDate)
+            .Take(maxCount)
             .ToListAsync(cancellationToken);
     }
 

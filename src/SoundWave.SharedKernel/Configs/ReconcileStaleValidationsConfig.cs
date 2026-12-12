@@ -37,6 +37,18 @@ public sealed class ReconcileStaleValidationsConfig
     public int? StaleTimeoutHours { get; set; }
 
     /// <summary>
+    /// Maximum number of stale validation records processed per execution.
+    /// Defaults to 100.
+    /// </summary>
+    public int BatchSize { get; set; } = 100;
+
+    /// <summary>
+    /// Maximum total age in hours before a stuck validation is marked permanently failed.
+    /// Defaults to 24 hours.
+    /// </summary>
+    public int MaxValidationAgeHours { get; set; } = 24;
+
+    /// <summary>
     /// Calculates the effective stale validation cutoff duration based on configured hours or minutes.
     /// </summary>
     /// <returns>A <see cref="TimeSpan"/> representing the configured timeout threshold.</returns>

@@ -33,13 +33,14 @@ public interface IFileMetadataRepository
     Task<List<FileMetadata>> GetStaleUploadsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Retrieves stale records stuck in pending validation created before the specified cutoff timestamp.
+    /// Retrieves stale records stuck in pending validation whose last activity precedes the specified cutoff timestamp.
     /// Leverages composite index (Status, CreatedDate).
     /// </summary>
     /// <param name="cutoffUtc">The UTC cutoff timestamp.</param>
+    /// <param name="maxCount">Maximum number of records to return.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <returns>A list of stuck <see cref="FileMetadata"/> records requiring validation reconciliation.</returns>
-    Task<List<FileMetadata>> GetStaleValidationsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
+    Task<List<FileMetadata>> GetStaleValidationsAsync(DateTime cutoffUtc, int maxCount = 100, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Adds and persists a new file metadata record in the database.

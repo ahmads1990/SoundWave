@@ -1,3 +1,4 @@
+using Hangfire;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -39,14 +40,18 @@ public class ReconcileStaleValidationsJob : IReconcileStaleValidationsJob
     }
 
     /// <inheritdoc />
+    [DisableConcurrentExecution(timeoutInSeconds: 600)]
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
         var cutoffWindow = _config.GetCutoffTimeSpan();
         var cutoffUtc = DateTime.UtcNow - cutoffWindow;
+        var batchSize = _config.BatchSize > 0 ? _config.BatchSize : 100;
+        var maxAgeHours = _config.MaxValidationAgeHours > 0 ? _config.MaxValidationAgeHours : 24;
+        var maxCreatedBeforeUtc = DateTime.UtcNow.AddHours(-maxAgeHours);
 
         _logger.LogInformation("Starting ReconcileStaleValidationsJob with cutoff threshold: {CutoffUtc} (older than {Window})", cutoffUtc, cutoffWindow);
 
-        var stuckRecords = await _fileMetadataRepository.GetStaleValidationsAsync(cutoffUtc, cancellationToken);
+        var stuckRecords = await _fileMetadataRepository.GetStaleValidationsAsync(cutoffUtc, batchSize, cancellationToken);
         if (stuckRecords.Count == 0)
         {
             _logger.LogInformation("ReconcileStaleValidationsJob completed: no stuck validation records found.");
@@ -56,6 +61,7 @@ public class ReconcileStaleValidationsJob : IReconcileStaleValidationsJob
         _logger.LogInformation("Found {Count} stuck validation record(s) to reconcile.", stuckRecords.Count);
 
         var reconciledCount = 0;
+        var failedCount = 0;
         var errorCount = 0;
 
         foreach (var metadata in stuckRecords)
@@ -68,7 +74,18 @@ public class ReconcileStaleValidationsJob : IReconcileStaleValidationsJob
 
             try
             {
+                if (metadata.CreatedDate < maxCreatedBeforeUtc)
+                {
+                    metadata.MarkFailed("Validation timed out after maximum retry window.");
+                    await _fileMetadataRepository.UpdateAsync(metadata, cancellationToken);
+                    failedCount++;
+                    _logger.LogWarning("Marked stuck validation FileMetadata '{FileId}' as Failed after exceeding {Hours}h window.", metadata.Id, maxAgeHours);
+                    continue;
+                }
+
                 await ValidationEventDispatcher.PublishAsync(metadata, _bus, cancellationToken);
+                metadata.UpdatedDate = DateTime.UtcNow;
+                await _fileMetadataRepository.UpdateAsync(metadata, cancellationToken);
 
                 reconciledCount++;
                 _logger.LogInformation("Re-dispatched validation event for FileMetadata '{FileId}' (Type: {FileType}, StorageKey: '{StorageKey}').", metadata.Id, metadata.Type, metadata.StorageKey);
@@ -80,6 +97,6 @@ public class ReconcileStaleValidationsJob : IReconcileStaleValidationsJob
             }
         }
 
-        _logger.LogInformation("ReconcileStaleValidationsJob finished: {ReconciledCount} event(s) re-dispatched, {ErrorCount} error(s).", reconciledCount, errorCount);
+        _logger.LogInformation("ReconcileStaleValidationsJob finished: {ReconciledCount} event(s) re-dispatched, {FailedCount} timed out, {ErrorCount} error(s).", reconciledCount, failedCount, errorCount);
     }
 }
