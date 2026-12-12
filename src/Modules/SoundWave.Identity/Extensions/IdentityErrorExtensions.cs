@@ -15,6 +15,7 @@ internal static class IdentityErrorExtensions
         IdentityError.InvalidToken => ApiErrorCode.InvalidToken,
         IdentityError.UserNotFound => ApiErrorCode.ResourceNotFound,
         IdentityError.FileValidationFailed => ApiErrorCode.ValidationFailed,
+        IdentityError.Forbidden => ApiErrorCode.Forbidden,
         IdentityError.InternalError => ApiErrorCode.InternalServerError,
         _ => ApiErrorCode.InternalServerError,
     };

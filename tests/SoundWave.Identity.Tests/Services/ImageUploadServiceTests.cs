@@ -16,6 +16,7 @@ public class ImageUploadServiceTests
     private readonly FileMetadataValidator _validator;
     private readonly Mock<IObjectStorageService> _storageServiceMock = new();
     private readonly Mock<IFileMetadataRepository> _fileMetadataRepoMock = new();
+    private readonly Mock<ICurrentUserService> _currentUserServiceMock = new();
     private readonly Mock<ILogger<ImageUploadService>> _loggerMock = new();
     private readonly ImageUploadService _service;
 
@@ -36,6 +37,7 @@ public class ImageUploadServiceTests
             _validator,
             _storageServiceMock.Object,
             _fileMetadataRepoMock.Object,
+            _currentUserServiceMock.Object,
             _loggerMock.Object);
     }
 
@@ -96,11 +98,15 @@ public class ImageUploadServiceTests
     public async Task ReplaceImageAsync_WhenPreviousUrlExists_ShouldDeleteOldAndUploadNew()
     {
         using var stream = CreateValidPngStream();
+        var ownerId = Guid.NewGuid();
         var oldKey = "public/images/avatars/old-file.webp";
         var oldUrl = $"http://localhost:9000/{oldKey}";
 
         var oldMetadata = FileMetadata.CreateAvailable(
             Guid.NewGuid(), oldKey, "old.webp", FileType.ProfilePic, "image/webp", 500);
+        oldMetadata.CreatedBy = ownerId;
+
+        _currentUserServiceMock.Setup(u => u.UserId).Returns(ownerId);
 
         _fileMetadataRepoMock
             .Setup(r => r.GetByStorageKeyAsync(oldKey, It.IsAny<CancellationToken>()))
@@ -118,6 +124,43 @@ public class ImageUploadServiceTests
         _storageServiceMock.Verify(s => s.DeleteAsync(oldKey, It.IsAny<CancellationToken>()), Times.Once);
         _fileMetadataRepoMock.Verify(r => r.UpdateAsync(
             It.Is<FileMetadata>(m => m.IsDeleted), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeleteImageAsync_WhenUnownedByCurrentUser_ShouldNotDeleteFromStorageOrDb()
+    {
+        var victimId = Guid.NewGuid();
+        var attackerId = Guid.NewGuid();
+        var key = "public/images/avatars/victim.webp";
+
+        var metadata = FileMetadata.CreateAvailable(
+            Guid.NewGuid(), key, "victim.webp", FileType.ProfilePic, "image/webp", 500);
+        metadata.CreatedBy = victimId;
+
+        _currentUserServiceMock.Setup(u => u.UserId).Returns(attackerId);
+        _currentUserServiceMock.Setup(u => u.IsInRole("Admin")).Returns(false);
+
+        _fileMetadataRepoMock
+            .Setup(r => r.GetByStorageKeyAsync(key, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(metadata);
+
+        await _service.DeleteImageAsync($"http://localhost:9000/{key}");
+
+        _storageServiceMock.Verify(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fileMetadataRepoMock.Verify(r => r.UpdateAsync(It.IsAny<FileMetadata>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteImageAsync_WhenNoMetadataExists_ShouldNotDeleteFromStorage()
+    {
+        var key = "public/images/avatars/untracked.webp";
+        _fileMetadataRepoMock
+            .Setup(r => r.GetByStorageKeyAsync(key, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((FileMetadata?)null);
+
+        await _service.DeleteImageAsync($"http://localhost:9000/{key}");
+
+        _storageServiceMock.Verify(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

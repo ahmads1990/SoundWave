@@ -16,17 +16,20 @@ public class ImageUploadService : IImageUploadService
     private readonly FileMetadataValidator _validator;
     private readonly IObjectStorageService _storageService;
     private readonly IFileMetadataRepository _fileMetadataRepository;
+    private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<ImageUploadService> _logger;
 
     public ImageUploadService(
         FileMetadataValidator validator,
         IObjectStorageService storageService,
         IFileMetadataRepository fileMetadataRepository,
+        ICurrentUserService currentUserService,
         ILogger<ImageUploadService> logger)
     {
         _validator = validator;
         _storageService = storageService;
         _fileMetadataRepository = fileMetadataRepository;
+        _currentUserService = currentUserService;
         _logger = logger;
     }
 
@@ -122,7 +125,22 @@ public class ImageUploadService : IImageUploadService
         try
         {
             var metadata = await _fileMetadataRepository.GetByStorageKeyAsync(key, cancellationToken);
-            if (metadata != null && !metadata.IsDeleted)
+            if (metadata is null)
+            {
+                _logger.LogWarning("Skipping image delete: no FileMetadata record found for storage key {StorageKey}", key);
+                return;
+            }
+
+            if (_currentUserService.UserId is Guid currentUserId
+                && metadata.CreatedBy.HasValue
+                && metadata.CreatedBy != currentUserId
+                && !_currentUserService.IsInRole("Admin"))
+            {
+                _logger.LogWarning("Blocked unauthorized image delete attempt by UserId {UserId} for storage key {StorageKey}", currentUserId, key);
+                return;
+            }
+
+            if (!metadata.IsDeleted)
             {
                 metadata.MarkAsDeleted();
                 await _fileMetadataRepository.UpdateAsync(metadata, cancellationToken);
@@ -146,7 +164,7 @@ public class ImageUploadService : IImageUploadService
         _ => throw new ArgumentOutOfRangeException(nameof(fileType), $"Unsupported image file type: {fileType}")
     };
 
-    private static string ExtractStorageKey(string urlOrKey)
+    public static string ExtractStorageKey(string urlOrKey)
     {
         if (string.IsNullOrWhiteSpace(urlOrKey)) return string.Empty;
 

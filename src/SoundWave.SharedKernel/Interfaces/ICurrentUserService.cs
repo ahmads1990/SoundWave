@@ -14,4 +14,9 @@ public interface ICurrentUserService
     /// Gets a value indicating whether the current user is authenticated.
     /// </summary>
     bool IsAuthenticated { get; }
+
+    /// <summary>
+    /// Checks whether the current user belongs to the specified role.
+    /// </summary>
+    bool IsInRole(string role);
 }

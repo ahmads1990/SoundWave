@@ -20,6 +20,7 @@ internal enum IdentityError
     EmailAlreadyVerified,
     InternalError,
     FileValidationFailed,
+    Forbidden,
 }
 
 

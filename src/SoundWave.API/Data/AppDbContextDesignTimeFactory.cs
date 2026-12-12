@@ -25,4 +25,5 @@ file class MigrationsCurrentUserService : ICurrentUserService
 {
     public Guid? UserId => null;
     public bool IsAuthenticated => false;
+    public bool IsInRole(string role) => false;
 }

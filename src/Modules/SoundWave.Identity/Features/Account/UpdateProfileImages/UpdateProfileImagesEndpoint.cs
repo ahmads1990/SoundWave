@@ -27,6 +27,7 @@ internal class UpdateProfileImagesEndpoint : IEndpoint
             .Produces<SuccessResponse<Unit>>(StatusCodes.Status200OK)
             .Produces<FailureResponse<Unit>>(StatusCodes.Status400BadRequest)
             .Produces<FailureResponse<Unit>>(StatusCodes.Status401Unauthorized)
+            .Produces<FailureResponse<Unit>>(StatusCodes.Status403Forbidden)
             .Produces<FailureResponse<Unit>>(StatusCodes.Status404NotFound);
     }
 
@@ -50,6 +51,7 @@ internal class UpdateProfileImagesEndpoint : IEndpoint
             return result.Error switch
             {
                 IdentityError.UserNotFound => Results.NotFound(response),
+                IdentityError.Forbidden => Results.Json(response, statusCode: StatusCodes.Status403Forbidden),
                 _ => Results.BadRequest(response)
             };
         }

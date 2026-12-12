@@ -5,6 +5,8 @@ using SoundWave.Identity.Common;
 using SoundWave.Identity.Data.Entites;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Storage.Services;
 
 namespace SoundWave.Identity.Features.Account.UpdateProfileImages;
 
@@ -13,6 +15,7 @@ namespace SoundWave.Identity.Features.Account.UpdateProfileImages;
 /// </summary>
 internal class UpdateProfileImagesCommandHandler(
     IIdentityRepository<UserProfile> userProfileRepository,
+    IFileMetadataRepository fileMetadataRepository,
     ILogger<UpdateProfileImagesCommandHandler> logger)
     : IRequestHandler<UpdateProfileImagesCommand, Result<IdentityError, Unit>>
 {
@@ -29,6 +32,15 @@ internal class UpdateProfileImagesCommandHandler(
             return Result<IdentityError, Unit>.Failure(IdentityError.UserNotFound, "User profile not found.");
         }
 
+        if (!await HasOwnershipOfInternalImageAsync(request.ProfilePicUrl, request.UserId, cancellationToken)
+            || !await HasOwnershipOfInternalImageAsync(request.CoverImageUrl, request.UserId, cancellationToken))
+        {
+            logger.LogWarning("Profile update forbidden: UserId {UserId} attempted to reference unowned internal image", request.UserId);
+            return Result<IdentityError, Unit>.Failure(
+                IdentityError.Forbidden,
+                "You do not have permission to use one or more of the specified images.");
+        }
+
         profile.ProfilePicUrl = request.ProfilePicUrl;
         profile.CoverImageUrl = request.CoverImageUrl;
 
@@ -37,5 +49,21 @@ internal class UpdateProfileImagesCommandHandler(
 
         logger.LogInformation("Updated profile images for UserId {UserId}", request.UserId);
         return Result<IdentityError, Unit>.Success(Unit.Value);
+    }
+
+    private async Task<bool> HasOwnershipOfInternalImageAsync(
+        string? urlOrKey,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(urlOrKey)
+            || !urlOrKey.Contains("public/images/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var key = ImageUploadService.ExtractStorageKey(urlOrKey);
+        var metadata = await fileMetadataRepository.GetByStorageKeyAsync(key, cancellationToken);
+        return metadata is not null && !metadata.IsDeleted && metadata.CreatedBy == userId;
     }
 }
