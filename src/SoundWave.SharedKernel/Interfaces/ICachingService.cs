@@ -30,4 +30,9 @@ public interface ICachingService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task RemoveAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically increments a numeric counter and sets <paramref name="timeToLive"/> when the key has no expiry yet.
+    /// </summary>
+    Task<long> IncrementAsync(string key, TimeSpan timeToLive, CancellationToken cancellationToken = default);
 }

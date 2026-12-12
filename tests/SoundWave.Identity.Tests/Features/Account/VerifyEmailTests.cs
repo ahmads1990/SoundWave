@@ -143,4 +143,36 @@ public class VerifyEmailTests : IdentityIntegrationTestBase
 
         _cachingServiceMock.Verify(c => c.RemoveAsync(cacheKey, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task Handle_ShouldInvalidateOtp_WhenMaxAttemptsReached()
+    {
+        var userId = Guid.CreateVersion7();
+        await SeedAsync(new User
+        {
+            Id = userId,
+            Email = "test@example.com",
+            PasswordHash = "hash",
+            IsEmailVerified = false,
+            Role = UserRole.Listener
+        });
+
+        var cacheKey = Constants.Caching.GetUserEmailVerificationKey(userId);
+        var attemptsKey = Constants.Caching.GetUserEmailVerificationAttemptsKey(userId);
+
+        _cachingServiceMock
+            .Setup(c => c.GetAsync(cacheKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("654321");
+        _cachingServiceMock
+            .Setup(c => c.IncrementAsync(attemptsKey, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Constants.MAX_OTP_ATTEMPTS);
+
+        var handler = BuildHandler();
+        var result = await handler.Handle(new VerifyEmailCommand("test@example.com", "123456"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(IdentityError.InvalidToken);
+        _cachingServiceMock.Verify(c => c.RemoveAsync(cacheKey, It.IsAny<CancellationToken>()), Times.Once);
+        _cachingServiceMock.Verify(c => c.RemoveAsync(attemptsKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

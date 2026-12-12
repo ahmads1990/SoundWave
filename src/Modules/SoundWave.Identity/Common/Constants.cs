@@ -21,6 +21,8 @@ internal class Constants
 
     internal const int MAX_HARD_FAILED_LOGIN_ATTEMPTS = 10;
 
+    internal const int MAX_OTP_ATTEMPTS = 5;
+
     internal const int SOFT_LOCKOUT_DURATION_MINUTES = 60;
 
     internal const int HARD_LOCKOUT_DURATION_YEARS = 100;
@@ -28,7 +30,8 @@ internal class Constants
     internal static class Caching
     {
         private const string UserEmailVerificationPrefix = "userEmailVerify:";
-        internal const int UserEmailVerificationTtlMinutes = 60;
+        private const string UserEmailVerificationAttemptsPrefix = "userEmailVerifyAttempts:";
+        internal const int UserEmailVerificationTtlMinutes = 15;
 
         private const string UserFailedLoginPrefix = "userFailedLogin:";
         internal const int UserFailedLoginTtlMinutes = 5;
@@ -37,12 +40,15 @@ internal class Constants
         internal const int UserHardFailedLoginTtlMinutes = 60 * 12;
 
         private const string UserPasswordResetPrefix = "userPasswordReset:";
-        internal const int UserPasswordResetTtlMinutes = 60;
+        private const string UserPasswordResetAttemptsPrefix = "userPasswordResetAttempts:";
+        internal const int UserPasswordResetTtlMinutes = 15;
 
         internal static string GetUserEmailVerificationKey(Guid userId) => $"{UserEmailVerificationPrefix}{userId}";
+        internal static string GetUserEmailVerificationAttemptsKey(Guid userId) => $"{UserEmailVerificationAttemptsPrefix}{userId}";
         internal static string GetUserFailedLoginKey(Guid userId) => $"{UserFailedLoginPrefix}{userId}";
         internal static string GetUserHardFailedLoginKey(Guid userId) => $"{UserHardFailedLoginPrefix}{userId}";
         internal static string GetUserPasswordResetKey(Guid userId) => $"{UserPasswordResetPrefix}{userId}";
+        internal static string GetUserPasswordResetAttemptsKey(Guid userId) => $"{UserPasswordResetAttemptsPrefix}{userId}";
     }
 
     internal static class Email

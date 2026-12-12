@@ -13,6 +13,13 @@ public class MemoryCachingService : ICachingService
     #region Fields
 
     private readonly IMemoryCache _memoryCache;
+    private readonly Lock _incrementLock = new();
+
+    private sealed class CounterEntry(long count, DateTimeOffset expiresAt)
+    {
+        public long Count { get; set; } = count;
+        public DateTimeOffset ExpiresAt { get; } = expiresAt;
+    }
 
     #endregion
 
@@ -58,6 +65,27 @@ public class MemoryCachingService : ICachingService
     {
         _memoryCache.Remove(key);
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<long> IncrementAsync(string key, TimeSpan timeToLive, CancellationToken cancellationToken = default)
+    {
+        lock (_incrementLock)
+        {
+            if (_memoryCache.TryGetValue(key, out CounterEntry? entry) && entry is not null)
+            {
+                entry.Count++;
+                return Task.FromResult(entry.Count);
+            }
+
+            var expiresAt = DateTimeOffset.UtcNow.Add(timeToLive);
+            _memoryCache.Set(key, new CounterEntry(1, expiresAt), new MemoryCacheEntryOptions
+            {
+                AbsoluteExpiration = expiresAt
+            });
+
+            return Task.FromResult(1L);
+        }
     }
 
     #endregion

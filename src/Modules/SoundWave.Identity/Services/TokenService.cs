@@ -91,15 +91,20 @@ internal sealed class TokenService : ITokenService
     /// <inheritdoc />
     public async Task<bool> RevokeActiveRefreshToken(Guid userId, CancellationToken cancellationToken = default)
     {
-        var storedRefreshToken = await _refreshTokenRepo.GetByCondition(rt => rt.UserId == userId && !rt.RevokedAt.HasValue)
-                                                        .FirstOrDefaultAsync();
+        var activeTokens = await _refreshTokenRepo
+            .GetByCondition(rt => rt.UserId == userId && !rt.RevokedAt.HasValue)
+            .ToListAsync(cancellationToken);
 
-        if (storedRefreshToken is not null)
+        if (activeTokens.Count > 0)
         {
-            storedRefreshToken.RevokedAt = DateTime.UtcNow;
-            _refreshTokenRepo.Update(storedRefreshToken);
+            var now = DateTime.UtcNow;
+            foreach (var token in activeTokens)
+            {
+                token.RevokedAt = now;
+                _refreshTokenRepo.Update(token);
+            }
             await _refreshTokenRepo.SaveChanges(cancellationToken);
-            _logger.LogInformation("Successfully revoked active refresh token for UserId: {UserId}", userId);
+            _logger.LogInformation("Successfully revoked {Count} active refresh token(s) for UserId: {UserId}", activeTokens.Count, userId);
         }
         else
         {

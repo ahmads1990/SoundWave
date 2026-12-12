@@ -86,6 +86,7 @@ internal class ResendVerificationEmailCommandHandler(
         var ttl = TimeSpan.FromMinutes(Constants.Caching.UserEmailVerificationTtlMinutes);
 
         await cachingService.AddAsync(cacheKey, otp, ttl, cancellationToken);
+        await cachingService.RemoveAsync(Constants.Caching.GetUserEmailVerificationAttemptsKey(userId), cancellationToken);
         return otp;
     }
 

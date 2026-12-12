@@ -19,8 +19,10 @@ public class ResetPasswordTests : IdentityIntegrationTestBase
     private ResetPasswordCommandHandler BuildHandler()
     {
         var userRepository = new IdentityRepository<User>(DbContext);
+        var refreshTokenRepository = new IdentityRepository<RefreshToken>(DbContext);
         return new ResetPasswordCommandHandler(
             userRepository,
+            refreshTokenRepository,
             _cachingServiceMock.Object,
             _loggerMock.Object);
     }
@@ -132,5 +134,64 @@ public class ResetPasswordTests : IdentityIntegrationTestBase
         var hardLockKey = Constants.Caching.GetUserHardFailedLoginKey(userId);
         _cachingServiceMock.Verify(c => c.RemoveAsync(softLockKey, It.IsAny<CancellationToken>()), Times.Once);
         _cachingServiceMock.Verify(c => c.RemoveAsync(hardLockKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldInvalidateResetOtp_WhenMaxAttemptsReached()
+    {
+        var userId = Guid.CreateVersion7();
+        await SeedAsync(new User
+        {
+            Id = userId,
+            Email = "user@example.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+            IsEmailVerified = true,
+            Role = UserRole.Listener
+        });
+
+        var cacheKey = Constants.Caching.GetUserPasswordResetKey(userId);
+        var attemptsKey = Constants.Caching.GetUserPasswordResetAttemptsKey(userId);
+
+        _cachingServiceMock.Setup(c => c.GetAsync(cacheKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("654321");
+        _cachingServiceMock.Setup(c => c.IncrementAsync(attemptsKey, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Constants.MAX_OTP_ATTEMPTS);
+
+        var handler = BuildHandler();
+        var result = await handler.Handle(new ResetPasswordCommand("user@example.com", "123456", "NewPassword123!"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(IdentityError.InvalidToken);
+        _cachingServiceMock.Verify(c => c.RemoveAsync(cacheKey, It.IsAny<CancellationToken>()), Times.Once);
+        _cachingServiceMock.Verify(c => c.RemoveAsync(attemptsKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRevokeAllActiveRefreshTokens_WhenPasswordIsReset()
+    {
+        var userId = Guid.CreateVersion7();
+        await SeedAsync(new User
+        {
+            Id = userId,
+            Email = "user@example.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+            IsEmailVerified = true,
+            Role = UserRole.Listener
+        });
+        await SeedAsync(
+            new RefreshToken { Id = Guid.CreateVersion7(), UserId = userId, TokenHash = "hash-1", ExpiresAt = DateTime.UtcNow.AddDays(7) },
+            new RefreshToken { Id = Guid.CreateVersion7(), UserId = userId, TokenHash = "hash-2", ExpiresAt = DateTime.UtcNow.AddDays(7) });
+
+        var cacheKey = Constants.Caching.GetUserPasswordResetKey(userId);
+        _cachingServiceMock.Setup(c => c.GetAsync(cacheKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("123456");
+
+        var handler = BuildHandler();
+        var result = await handler.Handle(new ResetPasswordCommand("user@example.com", "123456", "NewPassword123!"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var tokens = await DbContext.RefreshTokens.Where(t => t.UserId == userId).ToListAsync();
+        tokens.Should().HaveCount(2);
+        tokens.Should().AllSatisfy(t => t.RevokedAt.Should().NotBeNull());
     }
 }

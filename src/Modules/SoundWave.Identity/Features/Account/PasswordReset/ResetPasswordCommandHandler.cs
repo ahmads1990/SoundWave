@@ -14,6 +14,7 @@ namespace SoundWave.Identity.Features.Account.PasswordReset;
 /// </summary>
 internal class ResetPasswordCommandHandler(
     IIdentityRepository<User> userRepository,
+    IIdentityRepository<RefreshToken> refreshTokenRepository,
     ICachingService cachingService,
     ILogger<ResetPasswordCommandHandler> logger)
     : IRequestHandler<ResetPasswordCommand, Result<IdentityError, bool>>
@@ -28,7 +29,7 @@ internal class ResetPasswordCommandHandler(
 
         var user = await GetUserByEmailAsync(command.Email, cancellationToken);
 
-        await UpdatePasswordAndUnlockAsync(user, command.NewPassword, cancellationToken);
+        await UpdatePasswordAndRevokeSessionsAsync(user, command.NewPassword, cancellationToken);
         await ClearCacheAsync(user.Id, cancellationToken);
 
         logger.LogInformation("Password reset successfully for user: {UserId}", user.Id);
@@ -50,9 +51,27 @@ internal class ResetPasswordCommandHandler(
         var cacheKey = Constants.Caching.GetUserPasswordResetKey(user.Id);
         var cachedToken = await cachingService.GetAsync(cacheKey, cancellationToken);
 
-        if (string.IsNullOrEmpty(cachedToken) || cachedToken != command.Token)
+        if (string.IsNullOrEmpty(cachedToken))
         {
-            logger.LogWarning("Invalid or expired password reset token provided for user: {UserId}", user.Id);
+            logger.LogWarning("Missing or expired password reset token provided for user: {UserId}", user.Id);
+            return Result<IdentityError, bool>.Failure(IdentityError.InvalidToken, "The password reset token is invalid or has expired.");
+        }
+
+        if (cachedToken != command.Token)
+        {
+            var attemptsKey = Constants.Caching.GetUserPasswordResetAttemptsKey(user.Id);
+            var attempts = await cachingService.IncrementAsync(
+                attemptsKey,
+                TimeSpan.FromMinutes(Constants.Caching.UserPasswordResetTtlMinutes),
+                cancellationToken);
+
+            if (attempts >= Constants.MAX_OTP_ATTEMPTS)
+            {
+                await cachingService.RemoveAsync(cacheKey, cancellationToken);
+                await cachingService.RemoveAsync(attemptsKey, cancellationToken);
+            }
+
+            logger.LogWarning("Invalid password reset OTP attempt {Attempt} for user: {UserId}", attempts, user.Id);
             return Result<IdentityError, bool>.Failure(IdentityError.InvalidToken, "The password reset token is invalid or has expired.");
         }
 
@@ -64,19 +83,32 @@ internal class ResetPasswordCommandHandler(
         return userRepository.GetAll().FirstAsync(u => u.Email == email, cancellationToken);
     }
 
-    private async Task UpdatePasswordAndUnlockAsync(User user, string newPassword, CancellationToken cancellationToken)
+    private async Task UpdatePasswordAndRevokeSessionsAsync(User user, string newPassword, CancellationToken cancellationToken)
     {
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.LockoutUntilUtc = null;
-
         userRepository.SaveInclude(user, nameof(User.PasswordHash), nameof(User.LockoutUntilUtc));
+
+        var activeTokens = await refreshTokenRepository.GetAll()
+            .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAt = now;
+            refreshTokenRepository.Update(token);
+        }
+
         await userRepository.SaveChanges(cancellationToken);
     }
 
     private async Task ClearCacheAsync(Guid userId, CancellationToken cancellationToken)
     {
         var resetTokenKey = Constants.Caching.GetUserPasswordResetKey(userId);
+        var resetAttemptsKey = Constants.Caching.GetUserPasswordResetAttemptsKey(userId);
         await cachingService.RemoveAsync(resetTokenKey, cancellationToken);
+        await cachingService.RemoveAsync(resetAttemptsKey, cancellationToken);
 
         var softLockKey = Constants.Caching.GetUserFailedLoginKey(userId);
         var hardLockKey = Constants.Caching.GetUserHardFailedLoginKey(userId);

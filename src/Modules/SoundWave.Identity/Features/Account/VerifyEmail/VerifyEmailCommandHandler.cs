@@ -34,7 +34,9 @@ internal class VerifyEmailCommandHandler(
         await MarkUserEmailVerified(userInfo.Id, cancellationToken);
 
         var cacheKey = Constants.Caching.GetUserEmailVerificationKey(userInfo.Id);
+        var attemptsKey = Constants.Caching.GetUserEmailVerificationAttemptsKey(userInfo.Id);
         await cachingService.RemoveAsync(cacheKey, cancellationToken);
+        await cachingService.RemoveAsync(attemptsKey, cancellationToken);
 
         logger.LogInformation("Email verified successfully for {UserId}", userInfo.Id);
 
@@ -81,11 +83,30 @@ internal class VerifyEmailCommandHandler(
         var cacheKey = Constants.Caching.GetUserEmailVerificationKey(userId);
         var cachedOtp = await cachingService.GetAsync(cacheKey, cancellationToken);
 
-        if (string.IsNullOrEmpty(cachedOtp) || cachedOtp != otp)
+        if (string.IsNullOrEmpty(cachedOtp))
         {
-            logger.LogWarning("Email verification failed: invalid or expired OTP for {Email}", email);
+            logger.LogWarning("Email verification failed: missing or expired OTP for {Email}", email);
             return Result<IdentityError, bool>.Failure(IdentityError.InvalidToken, "Invalid or expired verification code.");
         }
+
+        if (cachedOtp != otp)
+        {
+            var attemptsKey = Constants.Caching.GetUserEmailVerificationAttemptsKey(userId);
+            var attempts = await cachingService.IncrementAsync(
+                attemptsKey,
+                TimeSpan.FromMinutes(Constants.Caching.UserEmailVerificationTtlMinutes),
+                cancellationToken);
+
+            if (attempts >= Constants.MAX_OTP_ATTEMPTS)
+            {
+                await cachingService.RemoveAsync(cacheKey, cancellationToken);
+                await cachingService.RemoveAsync(attemptsKey, cancellationToken);
+            }
+
+            logger.LogWarning("Email verification failed: invalid OTP attempt {Attempt} for {Email}", attempts, email);
+            return Result<IdentityError, bool>.Failure(IdentityError.InvalidToken, "Invalid or expired verification code.");
+        }
+
         return Result<IdentityError, bool>.Success(true);
     }
 

@@ -66,6 +66,7 @@ internal class ForgotPasswordCommandHandler(
         var ttl = TimeSpan.FromMinutes(Constants.Caching.UserPasswordResetTtlMinutes);
 
         await cachingService.AddAsync(cacheKey, otp, ttl, cancellationToken);
+        await cachingService.RemoveAsync(Constants.Caching.GetUserPasswordResetAttemptsKey(userId), cancellationToken);
 
         return otp;
     }

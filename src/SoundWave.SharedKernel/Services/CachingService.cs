@@ -47,5 +47,13 @@ public class CachingService : ICachingService
         await _database.KeyDeleteAsync(key);
     }
 
+    /// <inheritdoc />
+    public async Task<long> IncrementAsync(string key, TimeSpan timeToLive, CancellationToken cancellationToken = default)
+    {
+        var count = await _database.StringIncrementAsync(key);
+        await _database.KeyExpireAsync(key, timeToLive, ExpireWhen.HasNoExpiry);
+        return count;
+    }
+
     #endregion
 }
