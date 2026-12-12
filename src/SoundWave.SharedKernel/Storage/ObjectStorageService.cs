@@ -147,14 +147,21 @@ public class ObjectStorageService : IObjectStorageService
     /// <inheritdoc />
     public async Task<Stream?> DownloadAsync(string key, CancellationToken cancellationToken = default)
     {
+        GetObjectResponse? response = null;
         try
         {
-            var response = await _storageClient.GetObjectAsync(_config.BucketName, key, cancellationToken);
-            return response.ResponseStream;
+            response = await _storageClient.GetObjectAsync(_config.BucketName, key, cancellationToken);
+            return new ResponseDisposingStream(response.ResponseStream, response);
         }
         catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
+            response?.Dispose();
             return null;
+        }
+        catch
+        {
+            response?.Dispose();
+            throw;
         }
     }
 
@@ -227,4 +234,48 @@ public class ObjectStorageService : IObjectStorageService
     /// <inheritdoc />
     public Task<string> GeneratePublicUrlAsync(string key, CancellationToken cancellationToken = default) =>
         Task.FromResult(GetPublicUrl(key));
+
+    private sealed class ResponseDisposingStream(Stream inner, IDisposable owner) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => inner.Length;
+        public override long Position
+        {
+            get => inner.Position;
+            set => inner.Position = value;
+        }
+
+        public override void Flush() => inner.Flush();
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override int Read(Span<byte> buffer) => inner.Read(buffer);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => inner.ReadAsync(buffer, offset, count, cancellationToken);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => inner.ReadAsync(buffer, cancellationToken);
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void SetLength(long value) => inner.SetLength(value);
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => inner.WriteAsync(buffer, offset, count, cancellationToken);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+                owner.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await inner.DisposeAsync();
+            owner.Dispose();
+            await base.DisposeAsync();
+        }
+    }
 }
