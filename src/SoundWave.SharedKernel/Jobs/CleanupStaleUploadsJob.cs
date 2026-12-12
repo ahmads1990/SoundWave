@@ -81,10 +81,7 @@ public class CleanupStaleUploadsJob : ICleanupStaleUploadsJob
                     continue;
                 }
 
-                // 1. Tag or delete object from S3 storage if it exists
-                await _storageService.DeleteAsync(metadata.StorageKey, cancellationToken);
-
-                // 2. Mark database record as deleted and record failure reason
+                // Object is absent from storage — mark database record as deleted and record failure reason
                 metadata.MarkFailed($"Upload abandoned by client; scavenged after {cutoffWindow}.");
                 metadata.MarkAsDeleted();
                 await _fileMetadataRepository.UpdateAsync(metadata, cancellationToken);

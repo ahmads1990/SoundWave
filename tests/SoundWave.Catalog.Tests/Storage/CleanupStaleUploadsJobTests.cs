@@ -48,7 +48,7 @@ public class CleanupStaleUploadsJobTests
 
         metadata.Status.Should().Be(FileStatus.Failed);
         metadata.IsDeleted.Should().BeTrue();
-        _storageServiceMock.Verify(s => s.DeleteAsync(metadata.StorageKey, It.IsAny<CancellationToken>()), Times.Once);
+        _storageServiceMock.Verify(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _fileMetadataRepositoryMock.Verify(r => r.UpdateAsync(metadata, It.IsAny<CancellationToken>()), Times.Once);
     }
 

@@ -161,35 +161,42 @@ public class ObjectStorageService : IObjectStorageService
     /// <inheritdoc />
     public async Task DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
-        if (_config.Lifecycle.Enabled)
+        try
         {
-            _logger.LogInformation("Soft-deleting object '{ObjectKey}' in bucket '{BucketName}' with tag '{TagKey}={TagValue}'", key, _config.BucketName, _config.Lifecycle.StatusTagKey, _config.Lifecycle.ExpiredTagValue);
-
-            var taggingRequest = new PutObjectTaggingRequest
+            if (_config.Lifecycle.Enabled)
             {
-                BucketName = _config.BucketName,
-                Key = key,
-                Tagging = new Tagging
-                {
-                    TagSet =
-                    [
-                        new Tag
-                        {
-                            Key = _config.Lifecycle.StatusTagKey,
-                            Value = _config.Lifecycle.ExpiredTagValue
-                        }
-                    ]
-                }
-            };
+                _logger.LogInformation("Soft-deleting object '{ObjectKey}' in bucket '{BucketName}' with tag '{TagKey}={TagValue}'", key, _config.BucketName, _config.Lifecycle.StatusTagKey, _config.Lifecycle.ExpiredTagValue);
 
-            await _storageClient.PutObjectTaggingAsync(taggingRequest, cancellationToken);
-            _logger.LogInformation("Successfully tagged object '{ObjectKey}' as expired for lifecycle purge.", key);
+                var taggingRequest = new PutObjectTaggingRequest
+                {
+                    BucketName = _config.BucketName,
+                    Key = key,
+                    Tagging = new Tagging
+                    {
+                        TagSet =
+                        [
+                            new Tag
+                            {
+                                Key = _config.Lifecycle.StatusTagKey,
+                                Value = _config.Lifecycle.ExpiredTagValue
+                            }
+                        ]
+                    }
+                };
+
+                await _storageClient.PutObjectTaggingAsync(taggingRequest, cancellationToken);
+                _logger.LogInformation("Successfully tagged object '{ObjectKey}' as expired for lifecycle purge.", key);
+            }
+            else
+            {
+                _logger.LogInformation("Physically deleting object '{ObjectKey}' from bucket '{BucketName}'", key, _config.BucketName);
+                await _storageClient.DeleteObjectAsync(_config.BucketName, key, cancellationToken);
+                _logger.LogInformation("Successfully deleted object '{ObjectKey}' from bucket '{BucketName}'", key, _config.BucketName);
+            }
         }
-        else
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            _logger.LogInformation("Physically deleting object '{ObjectKey}' from bucket '{BucketName}'", key, _config.BucketName);
-            await _storageClient.DeleteObjectAsync(_config.BucketName, key, cancellationToken);
-            _logger.LogInformation("Successfully deleted object '{ObjectKey}' from bucket '{BucketName}'", key, _config.BucketName);
+            _logger.LogDebug("Object '{ObjectKey}' was already absent from bucket '{BucketName}'; skipping delete.", key, _config.BucketName);
         }
     }
 
