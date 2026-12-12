@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SoundWave.Catalog.Configs;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Data.Repository;
+using SoundWave.Catalog.Services;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
 using System.Reflection;
@@ -29,6 +31,10 @@ public static class CatalogModule
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationSubmittedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationApprovedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationRejectedEmailConsumer>();
+        configurator.AddConsumer<Events.Consumers.TrackFileValidatorConsumer>(c =>
+        {
+            c.UseConcurrentMessageLimit(2);
+        });
     }
 
     /// <summary>
@@ -57,6 +63,10 @@ public static class CatalogModule
         // Repository registrations
         services.AddScoped(typeof(ICatalogRepository<>), typeof(CatalogRepository<>));
         services.AddScoped(typeof(ICatalogReadRepository<>), typeof(CatalogReadRepository<>));
+
+        // Audio processing configuration and transcoding service
+        services.Configure<AudioProcessingConfig>(configuration.GetSection(AudioProcessingConfig.SectionName));
+        services.AddScoped<IAudioTranscodingService, FFmpegAudioTranscodingService>();
 
         // Validators scanning
         services.AddValidatorsFromAssembly(Assembly, includeInternalTypes: true);

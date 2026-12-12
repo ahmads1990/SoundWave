@@ -158,7 +158,20 @@ public static class SharedKernelExtensions
                     intervalDelta: TimeSpan.FromSeconds(rabbitConfig.Retry.IntervalDeltaSeconds)
                 ));
 
-                cfg.ConfigureEndpoints(ctx);
+                cfg.ReceiveEndpoint("s3-bucket-notifications", e =>
+                {
+                    e.ConfigureConsumeTopology = false;
+                    e.UseRawJsonDeserializer(RawSerializerOptions.AnyMessageType);
+                    e.Bind("s3-events", s =>
+                    {
+                        s.ExchangeType = "topic";
+                        s.RoutingKey = "s3.events";
+                        s.Durable = true;
+                    });
+                    e.ConfigureConsumer<BucketNotificationConsumer>(ctx);
+                });
+
+                cfg.ConfigureEndpoints(ctx, filter => filter.Exclude<BucketNotificationConsumer>());
             });
         });
 

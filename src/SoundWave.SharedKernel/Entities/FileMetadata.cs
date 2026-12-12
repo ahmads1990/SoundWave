@@ -147,6 +147,16 @@ public class FileMetadata : BaseEntity
     }
 
     /// <summary>
+    /// Transitions status to <see cref="FileStatus.Processing"/> while media transcoding is underway.
+    /// </summary>
+    public void MarkProcessing()
+    {
+        Status = FileStatus.Processing;
+        FailureReason = null;
+        UpdatedDate = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// Transitions status to <see cref="FileStatus.Available"/> once file validation succeeds.
     /// </summary>
     /// <param name="actualSizeBytes">Optional verified size in bytes.</param>
