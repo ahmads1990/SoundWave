@@ -25,6 +25,7 @@ public class CreateTrackTests : CatalogIntegrationTestBase
             .Returns<IRequest<bool>, CancellationToken>((q, ct) => genreQueryHandler.Handle((ValidateGenresExistQuery)q, ct));
 
         return new(
+            DbContext,
             CreateRepository<Track>(),
             CreateRepository<Album>(),
             _senderMock.Object,
@@ -142,7 +143,7 @@ public class CreateTrackTests : CatalogIntegrationTestBase
         track1!.TrackNumber.Should().Be(1);
         track2!.TrackNumber.Should().Be(2);
 
-        var updatedAlbum = await DbContext.Albums.FindAsync(album.Id);
+        var updatedAlbum = await DbContext.Albums.AsNoTracking().FirstOrDefaultAsync(a => a.Id == album.Id);
         updatedAlbum!.TrackCount.Should().Be(2);
     }
 

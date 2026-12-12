@@ -39,7 +39,9 @@ internal class PlaylistConfiguration : IEntityTypeConfiguration<Entities.Playlis
             .HasDefaultValue(0);
 
         builder.HasIndex(p => p.OwnerId);
-        builder.HasIndex(p => new { p.OwnerId, p.IsSystem });
+        builder.HasIndex(p => p.OwnerId, "IX_Playlists_OwnerId_IsSystem")
+            .IsUnique()
+            .HasFilter("[IsSystem] = 1 AND [IsDeleted] = 0");
         builder.HasIndex(p => p.Visibility);
         builder.HasIndex(p => p.IsDeleted);
 

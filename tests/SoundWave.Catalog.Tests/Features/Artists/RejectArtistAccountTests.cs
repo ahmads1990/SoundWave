@@ -21,6 +21,7 @@ public class RejectArtistAccountTests : CatalogIntegrationTestBase
     private RejectArtistAccountCommandHandler BuildHandler()
     {
         return new RejectArtistAccountCommandHandler(
+            DbContext,
             CreateRepository<ArtistAccountApproval>(),
             _currentUserServiceMock.Object,
             _publishEndpointMock.Object,

@@ -29,22 +29,40 @@ internal class LikePlaylistCommandHandler(
         if (!validation.IsSuccess)
             return Result<PlaylistError, bool>.Failure(validation.Error, validation.ErrorMessage);
 
-        var playlist = validation.Data!;
-
         var alreadyLiked = await dbContext.LikedPlaylists
             .AnyAsync(lp => lp.UserId == userId && lp.PlaylistId == request.PlaylistId, cancellationToken);
 
         if (!alreadyLiked)
         {
-            dbContext.LikedPlaylists.Add(new LikedPlaylist
+            await using var transaction = dbContext.Database.CurrentTransaction is null
+                ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+
+            var likedPlaylist = new LikedPlaylist
             {
                 UserId = userId,
                 PlaylistId = request.PlaylistId,
                 LikedAt = DateTime.UtcNow
-            });
+            };
+            dbContext.LikedPlaylists.Add(likedPlaylist);
 
-            playlist.FollowerCount += 1;
-            await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+
+                await dbContext.Playlists
+                    .Where(p => p.Id == request.PlaylistId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.FollowerCount, p => p.FollowerCount + 1), cancellationToken);
+
+                if (transaction is not null)
+                    await transaction.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
+            {
+                dbContext.Entry(likedPlaylist).State = EntityState.Detached;
+                if (transaction is not null)
+                    await transaction.RollbackAsync(cancellationToken);
+            }
         }
 
         logger.LogInformation("Playlist {PlaylistId} followed/liked by user {UserId}", request.PlaylistId, userId);

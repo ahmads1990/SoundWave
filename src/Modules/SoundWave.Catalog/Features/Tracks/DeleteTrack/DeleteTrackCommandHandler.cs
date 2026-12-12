@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
+using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
@@ -14,6 +15,7 @@ namespace SoundWave.Catalog.Features.Tracks.DeleteTrack;
 /// Only the primary artist (Order = 0) of the parent album may delete tracks.
 /// </summary>
 internal class DeleteTrackCommandHandler(
+    CatalogDbContext dbContext,
     ICatalogRepository<Track> trackRepository,
     ICatalogRepository<Album> albumRepository,
     ICurrentUserService currentUserService,
@@ -71,10 +73,15 @@ internal class DeleteTrackCommandHandler(
         Guid albumId,
         CancellationToken cancellationToken)
     {
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         var track = await trackRepository.GetByID(trackId, cancellationToken);
         if (track is not null)
         {
             trackRepository.SoftDelete(track);
+            await trackRepository.SaveChanges(cancellationToken);
         }
 
         // Fetch remaining active tracks in the album ordered by original track number
@@ -83,11 +90,22 @@ internal class DeleteTrackCommandHandler(
             .OrderBy(t => t.TrackNumber)
             .ToListAsync(cancellationToken);
 
-        // Re-gap track numbers starting from 1
-        var seq = 1;
-        foreach (var remainingTrack in remainingTracks)
+        var idsToShift = remainingTracks
+            .Where((t, idx) => t.TrackNumber != idx + 1)
+            .Select(t => t.Id)
+            .ToList();
+
+        if (idsToShift.Count > 0)
         {
-            remainingTrack.TrackNumber = seq++;
+            await dbContext.Tracks
+                .Where(t => idsToShift.Contains(t.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.TrackNumber, t => -t.TrackNumber), cancellationToken);
+
+            var seq = 1;
+            foreach (var remainingTrack in remainingTracks)
+            {
+                remainingTrack.TrackNumber = seq++;
+            }
         }
 
         // Update Album track count
@@ -99,6 +117,10 @@ internal class DeleteTrackCommandHandler(
         albumRepository.SaveInclude(album, nameof(Album.TrackCount));
 
         await trackRepository.SaveChanges(cancellationToken);
+
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+
         logger.LogInformation("Track '{TrackId}' soft-deleted from Album {AlbumId}. Album track count updated to {TrackCount}", trackId, albumId, remainingTracks.Count);
     }
 

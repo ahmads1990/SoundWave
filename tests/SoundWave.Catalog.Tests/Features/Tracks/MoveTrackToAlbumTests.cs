@@ -18,6 +18,7 @@ public class MoveTrackToAlbumTests : CatalogIntegrationTestBase
     private MoveTrackToAlbumCommandHandler BuildHandler()
     {
         return new(
+            DbContext,
             CreateRepository<Track>(),
             CreateRepository<Album>(),
             _currentUserMock.Object,
@@ -180,12 +181,12 @@ public class MoveTrackToAlbumTests : CatalogIntegrationTestBase
         movedTrack.PlayCount.Should().Be(100); // Preserved
 
         // Verify source album
-        var updatedSource = await DbContext.Albums.FirstOrDefaultAsync(a => a.Id == sourceAlbum.Id);
+        var updatedSource = await DbContext.Albums.AsNoTracking().FirstOrDefaultAsync(a => a.Id == sourceAlbum.Id);
         updatedSource.Should().NotBeNull();
         updatedSource!.TrackCount.Should().Be(1);
 
         // Verify target album
-        var updatedTarget = await DbContext.Albums.FirstOrDefaultAsync(a => a.Id == targetAlbum.Id);
+        var updatedTarget = await DbContext.Albums.AsNoTracking().FirstOrDefaultAsync(a => a.Id == targetAlbum.Id);
         updatedTarget.Should().NotBeNull();
         updatedTarget!.TrackCount.Should().Be(2);
     }

@@ -29,8 +29,7 @@ internal class ApplyForArtistAccountCommandHandler(
         if (!validationResult.IsSuccess)
             return validationResult;
 
-        var approval = await CreateAndSaveApplicationAsync(request, cancellationToken);
-        return Result<CatalogError, Guid>.Success(approval.Id);
+        return await CreateAndSaveApplicationAsync(request, cancellationToken);
     }
 
     #region Private Methods
@@ -54,7 +53,7 @@ internal class ApplyForArtistAccountCommandHandler(
         return Result<CatalogError, Guid>.Success(default);
     }
 
-    private async Task<ArtistAccountApproval> CreateAndSaveApplicationAsync(
+    private async Task<Result<CatalogError, Guid>> CreateAndSaveApplicationAsync(
         ApplyForArtistAccountCommand request,
         CancellationToken cancellationToken)
     {
@@ -68,10 +67,19 @@ internal class ApplyForArtistAccountCommandHandler(
 
         await approvalRepository.Add(approval, cancellationToken);
         await publishEndpoint.Publish(new ArtistApplicationSubmittedEvent(approval.Id, approval.UserId, approval.StageName), cancellationToken);
-        await approvalRepository.SaveChanges(cancellationToken);
+
+        try
+        {
+            await approvalRepository.SaveChanges(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
+        {
+            logger.LogWarning("Artist application rejected by unique constraint — user {UserId} already has a pending application", approval.UserId);
+            return Result<CatalogError, Guid>.Failure(CatalogError.ArtistApplicationAlreadyExists, "You already have a pending artist application.");
+        }
 
         logger.LogInformation("Artist application {ApprovalId} submitted by user {UserId} with stage name {StageName}", approval.Id, approval.UserId, approval.StageName);
-        return approval;
+        return Result<CatalogError, Guid>.Success(approval.Id);
     }
 
     #endregion

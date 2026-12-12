@@ -19,6 +19,7 @@ public class AddTrackToPlaylistTests : PlaylistIntegrationTestBase
     private AddTrackToPlaylistCommandHandler BuildHandler()
     {
         return new(
+            DbContext,
             CreateRepository<Data.Entities.Playlist>(),
             CreateRepository<PlaylistTrack>(),
             _currentUserMock.Object,
@@ -167,7 +168,7 @@ public class AddTrackToPlaylistTests : PlaylistIntegrationTestBase
         tracks[1].TrackId.Should().Be(track2);
         tracks[1].Position.Should().Be(2);
 
-        var updatedPlaylist = await DbContext.Playlists.FirstOrDefaultAsync(p => p.Id == playlist.Id);
+        var updatedPlaylist = await DbContext.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlist.Id);
         updatedPlaylist!.TrackCount.Should().Be(2);
     }
 

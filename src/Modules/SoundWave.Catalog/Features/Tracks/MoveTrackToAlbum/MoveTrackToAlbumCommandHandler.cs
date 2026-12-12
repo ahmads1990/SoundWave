@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
+using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
@@ -14,6 +15,7 @@ namespace SoundWave.Catalog.Features.Tracks.MoveTrackToAlbum;
 /// Re-sequences track numbers in both source and target albums and updates track counts.
 /// </summary>
 internal class MoveTrackToAlbumCommandHandler(
+    CatalogDbContext dbContext,
     ICatalogRepository<Track> trackRepository,
     ICatalogRepository<Album> albumRepository,
     ICurrentUserService currentUserService,
@@ -102,33 +104,58 @@ internal class MoveTrackToAlbumCommandHandler(
         int targetTrackCount,
         CancellationToken cancellationToken)
     {
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        await albumRepository.GetAll()
+            .Where(a => a.Id == targetAlbumId)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.TrackCount, a => a.TrackCount + 1), cancellationToken);
+
+        var newTrackNumber = await albumRepository.GetAll()
+            .Where(a => a.Id == targetAlbumId)
+            .Select(a => a.TrackCount)
+            .FirstAsync(cancellationToken);
+
         var track = await trackRepository.GetAll()
             .FirstAsync(t => t.Id == trackId, cancellationToken);
 
-        var newTrackNumber = targetTrackCount + 1;
         track.AlbumId = targetAlbumId;
         track.TrackNumber = newTrackNumber;
+        await trackRepository.SaveChanges(cancellationToken);
 
-        // Re-gap source album tracks
+        // Re-gap source album tracks after freeing the moved track's slot
         var remainingSourceTracks = await trackRepository.GetAll()
             .Where(t => t.AlbumId == sourceAlbumId && t.Id != trackId)
             .OrderBy(t => t.TrackNumber)
             .ToListAsync(cancellationToken);
 
-        var seq = 1;
-        foreach (var remainingTrack in remainingSourceTracks)
+        var idsToShift = remainingSourceTracks
+            .Where((t, idx) => t.TrackNumber != idx + 1)
+            .Select(t => t.Id)
+            .ToList();
+
+        if (idsToShift.Count > 0)
         {
-            remainingTrack.TrackNumber = seq++;
+            await dbContext.Tracks
+                .Where(t => idsToShift.Contains(t.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.TrackNumber, t => -t.TrackNumber), cancellationToken);
+
+            var seq = 1;
+            foreach (var remainingTrack in remainingSourceTracks)
+            {
+                remainingTrack.TrackNumber = seq++;
+            }
         }
 
-        // Update counts on both albums
-        var sourceAlbum = new Album { Id = sourceAlbumId, TrackCount = remainingSourceTracks.Count };
-        var targetAlbum = new Album { Id = targetAlbumId, TrackCount = newTrackNumber };
-
-        albumRepository.SaveInclude(sourceAlbum, nameof(Album.TrackCount));
-        albumRepository.SaveInclude(targetAlbum, nameof(Album.TrackCount));
+        await albumRepository.GetAll()
+            .Where(a => a.Id == sourceAlbumId)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.TrackCount, remainingSourceTracks.Count), cancellationToken);
 
         await trackRepository.SaveChanges(cancellationToken);
+
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation("Track '{TrackId}' moved from Album {SourceAlbumId} to Album {TargetAlbumId} as track #{TrackNumber}",
             trackId, sourceAlbumId, targetAlbumId, newTrackNumber);

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Playlist.Common;
+using SoundWave.Playlist.Data;
 using SoundWave.Playlist.Data.Entities;
 using SoundWave.Playlist.Data.IRepository;
 using SoundWave.SharedKernel.Common;
@@ -13,6 +14,7 @@ namespace SoundWave.Playlist.Features.Tracks.AddTrackToPlaylist;
 /// Handles appending a track to the end of a playlist.
 /// </summary>
 internal class AddTrackToPlaylistCommandHandler(
+    PlaylistDbContext dbContext,
     IPlaylistRepository<Data.Entities.Playlist> playlistRepository,
     IPlaylistRepository<PlaylistTrack> playlistTrackRepository,
     ICurrentUserService currentUserService,
@@ -29,8 +31,7 @@ internal class AddTrackToPlaylistCommandHandler(
         if (!validation.IsSuccess)
             return Result<PlaylistError, Guid>.Failure(validation.Error, validation.ErrorMessage);
 
-        var trackId = await AppendTrackAsync(validation.Data!, request.TrackId, userId, cancellationToken);
-        return Result<PlaylistError, Guid>.Success(trackId);
+        return await AppendTrackAsync(validation.Data!, request.TrackId, userId, cancellationToken);
     }
 
     #region Private Methods
@@ -73,13 +74,27 @@ internal class AddTrackToPlaylistCommandHandler(
         return Result<PlaylistError, Data.Entities.Playlist>.Success(playlist);
     }
 
-    private async Task<Guid> AppendTrackAsync(
+    private async Task<Result<PlaylistError, Guid>> AppendTrackAsync(
         Data.Entities.Playlist playlist,
         Guid trackId,
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var nextPosition = playlist.TrackCount + 1;
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var updatedRows = await playlistRepository.GetAll()
+            .Where(p => p.Id == playlist.Id && !p.IsSystem && p.OwnerId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.TrackCount, p => p.TrackCount + 1), cancellationToken);
+
+        if (updatedRows == 0)
+            return Result<PlaylistError, Guid>.Failure(PlaylistError.PlaylistNotFound, "Playlist not found.");
+
+        var nextPosition = await playlistRepository.GetAll()
+            .Where(p => p.Id == playlist.Id)
+            .Select(p => p.TrackCount)
+            .FirstAsync(cancellationToken);
 
         var playlistTrack = new PlaylistTrack
         {
@@ -92,16 +107,28 @@ internal class AddTrackToPlaylistCommandHandler(
 
         await playlistTrackRepository.Add(playlistTrack, cancellationToken);
 
-        playlist.TrackCount += 1;
-        playlistRepository.SaveInclude(playlist, nameof(Data.Entities.Playlist.TrackCount));
+        try
+        {
+            await playlistRepository.SaveChanges(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
+        {
+            dbContext.Entry(playlistTrack).State = EntityState.Detached;
+            if (transaction is not null)
+                await transaction.RollbackAsync(cancellationToken);
 
-        await playlistRepository.SaveChanges(cancellationToken);
+            logger.LogWarning("Add track rejected by unique constraint — track {TrackId} already in playlist {PlaylistId}", trackId, playlist.Id);
+            return Result<PlaylistError, Guid>.Failure(PlaylistError.TrackAlreadyInPlaylist, "Track is already in this playlist.");
+        }
+
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation(
             "Track {TrackId} added to playlist {PlaylistId} at position {Position} by user {UserId}",
             trackId, playlist.Id, nextPosition, userId);
 
-        return playlistTrack.Id;
+        return Result<PlaylistError, Guid>.Success(playlistTrack.Id);
     }
 
     #endregion

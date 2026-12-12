@@ -36,6 +36,13 @@ internal class RefreshTokensCommandHandler(
         if (userInfo == null || (userInfo.LockoutUntilUtc.HasValue && userInfo.LockoutUntilUtc > DateTime.UtcNow))
             return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidCredentials, "Invalid or locked user account.");
 
+        var revokedCount = await refreshTokenRepo.GetAll()
+            .Where(r => r.Id == storedRefreshToken!.Id && r.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.RevokedAt, DateTime.UtcNow), cancellationToken);
+
+        if (revokedCount == 0)
+            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidToken, "Refresh token has already been used or revoked.");
+
         var tokens = await tokenService.GenerateUserTokensAsync(userInfo, storedRefreshToken!.Id, cancellationToken);
 
         logger.LogInformation("Refresh token rotated successfully for user {UserId}", command.UserId);

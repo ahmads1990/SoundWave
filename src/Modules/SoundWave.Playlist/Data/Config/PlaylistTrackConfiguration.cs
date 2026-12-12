@@ -25,8 +25,10 @@ internal class PlaylistTrackConfiguration : IEntityTypeConfiguration<PlaylistTra
         // Index on PlaylistId + Position for fast ordered retrieval
         builder.HasIndex(pt => new { pt.PlaylistId, pt.Position });
 
-        // Index on PlaylistId + TrackId for membership checks
-        builder.HasIndex(pt => new { pt.PlaylistId, pt.TrackId });
+        // Unique filtered index on PlaylistId + TrackId for active membership checks
+        builder.HasIndex(pt => new { pt.PlaylistId, pt.TrackId })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         builder.HasIndex(pt => pt.IsDeleted);
     }

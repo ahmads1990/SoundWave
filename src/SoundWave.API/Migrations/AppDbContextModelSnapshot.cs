@@ -379,6 +379,10 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex(new[] { "UserId" }, "IX_ArtistAccountApprovals_UserId_Pending")
+                        .IsUnique()
+                        .HasFilter("[Status] = 0 AND [IsDeleted] = 0");
+
                     b.ToTable("ArtistAccountApprovals", "Catalog");
                 });
 
@@ -446,7 +450,9 @@ namespace SoundWave.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AlbumId");
+                    b.HasIndex("AlbumId", "TrackNumber")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Tracks", "Catalog");
                 });
@@ -2099,7 +2105,9 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("Visibility");
 
-                    b.HasIndex("OwnerId", "IsSystem");
+                    b.HasIndex(new[] { "OwnerId" }, "IX_Playlists_OwnerId_IsSystem")
+                        .IsUnique()
+                        .HasFilter("[IsSystem] = 1 AND [IsDeleted] = 0");
 
                     b.ToTable("Playlists", "Playlist");
                 });
@@ -2170,7 +2178,9 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("PlaylistId", "Position");
 
-                    b.HasIndex("PlaylistId", "TrackId");
+                    b.HasIndex("PlaylistId", "TrackId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("PlaylistTracks", "Playlist");
                 });

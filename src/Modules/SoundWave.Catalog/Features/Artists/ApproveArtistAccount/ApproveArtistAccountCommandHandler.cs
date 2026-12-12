@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Contracts.IntegrationEvents;
+using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
@@ -16,6 +17,7 @@ namespace SoundWave.Catalog.Features.Artists.ApproveArtistAccount;
 /// and creating the corresponding <see cref="Artist"/> profile.
 /// </summary>
 internal class ApproveArtistAccountCommandHandler(
+    CatalogDbContext dbContext,
     ICatalogRepository<ArtistAccountApproval> approvalRepository,
     ICatalogRepository<Artist> artistRepository,
     ICurrentUserService currentUserService,
@@ -31,8 +33,7 @@ internal class ApproveArtistAccountCommandHandler(
         if (validationError != CatalogError.None)
             return Result<CatalogError, Guid>.Failure(validationError);
 
-        var artist = await ApproveAndCreateArtistAsync(approvalInfo!, cancellationToken);
-        return Result<CatalogError, Guid>.Success(artist.Id);
+        return await ApproveAndCreateArtistAsync(approvalInfo!, cancellationToken);
     }
 
     #region Private Methods
@@ -65,18 +66,34 @@ internal class ApproveArtistAccountCommandHandler(
         return (approval, CatalogError.None);
     }
 
-    private async Task<Artist> ApproveAndCreateArtistAsync(
+    private async Task<Result<CatalogError, Guid>> ApproveAndCreateArtistAsync(
         ArtistAccountApproval approval,
         CancellationToken cancellationToken)
     {
         var adminUserId = currentUserService.UserId!.Value;
         var now = DateTime.UtcNow;
 
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var updated = await approvalRepository.GetAll()
+            .Where(a => a.Id == approval.Id && a.Status == ArtistApprovalStatus.Pending)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.Status, ArtistApprovalStatus.Approved)
+                .SetProperty(a => a.ReviewedBy, adminUserId)
+                .SetProperty(a => a.ReviewedAt, now), cancellationToken);
+
+        if (updated == 0)
+        {
+            logger.LogWarning("Artist approval lost concurrency race — application {ApplicationId} was already processed", approval.Id);
+            return Result<CatalogError, Guid>.Failure(CatalogError.ArtistApplicationAlreadyProcessed);
+        }
+
+        // Keep tracked entity aligned for callers inspecting the same DbContext
         approval.Status = ArtistApprovalStatus.Approved;
         approval.ReviewedBy = adminUserId;
         approval.ReviewedAt = now;
-
-        approvalRepository.SaveInclude(approval, nameof(ArtistAccountApproval.Status), nameof(ArtistAccountApproval.ReviewedBy), nameof(ArtistAccountApproval.ReviewedAt));
 
         var artist = new Artist
         {
@@ -90,8 +107,11 @@ internal class ApproveArtistAccountCommandHandler(
         await publishEndpoint.Publish(new ArtistApplicationApprovedEvent(approval.Id, artist.UserId, artist.Id), cancellationToken);
         await approvalRepository.SaveChanges(cancellationToken);
 
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+
         logger.LogInformation("Artist application {ApplicationId} approved by admin {AdminId}. Created Artist profile {ArtistId}", approval.Id, adminUserId, artist.Id);
-        return artist;
+        return Result<CatalogError, Guid>.Success(artist.Id);
     }
 
     #endregion

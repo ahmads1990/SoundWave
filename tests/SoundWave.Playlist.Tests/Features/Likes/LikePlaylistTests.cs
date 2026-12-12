@@ -92,7 +92,7 @@ public class LikePlaylistTests : PlaylistIntegrationTestBase
             .FirstOrDefaultAsync(lp => lp.UserId == callerId && lp.PlaylistId == playlist.Id);
         liked.Should().NotBeNull();
 
-        var updatedPlaylist = await DbContext.Playlists.FirstOrDefaultAsync(p => p.Id == playlist.Id);
+        var updatedPlaylist = await DbContext.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlist.Id);
         updatedPlaylist!.FollowerCount.Should().Be(1);
     }
 
@@ -123,7 +123,7 @@ public class LikePlaylistTests : PlaylistIntegrationTestBase
             .CountAsync(lp => lp.UserId == callerId && lp.PlaylistId == playlist.Id);
         count.Should().Be(1);
 
-        var updatedPlaylist = await DbContext.Playlists.FirstOrDefaultAsync(p => p.Id == playlist.Id);
+        var updatedPlaylist = await DbContext.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlist.Id);
         updatedPlaylist!.FollowerCount.Should().Be(1);
     }
 
@@ -154,7 +154,7 @@ public class LikePlaylistTests : PlaylistIntegrationTestBase
             .AnyAsync(lp => lp.UserId == callerId && lp.PlaylistId == playlist.Id);
         exists.Should().BeFalse();
 
-        var updatedPlaylist = await DbContext.Playlists.FirstOrDefaultAsync(p => p.Id == playlist.Id);
+        var updatedPlaylist = await DbContext.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlist.Id);
         updatedPlaylist!.FollowerCount.Should().Be(0);
     }
 }

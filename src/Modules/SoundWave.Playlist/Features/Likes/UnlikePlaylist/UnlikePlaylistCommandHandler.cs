@@ -23,23 +23,25 @@ internal class UnlikePlaylistCommandHandler(
     {
         var userId = currentUserService.UserId!.Value;
 
-        var likedPlaylist = await dbContext.LikedPlaylists
-            .FirstOrDefaultAsync(lp => lp.UserId == userId && lp.PlaylistId == request.PlaylistId, cancellationToken);
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
 
-        if (likedPlaylist is not null)
+        var removed = await dbContext.LikedPlaylists
+            .Where(lp => lp.UserId == userId && lp.PlaylistId == request.PlaylistId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        if (removed > 0)
         {
-            dbContext.LikedPlaylists.Remove(likedPlaylist);
-
-            var playlist = await dbContext.Playlists
-                .FirstOrDefaultAsync(p => p.Id == request.PlaylistId, cancellationToken);
-
-            if (playlist is not null)
-            {
-                playlist.FollowerCount = Math.Max(0, playlist.FollowerCount - 1);
-            }
-
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await dbContext.Playlists
+                .Where(p => p.Id == request.PlaylistId)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(p => p.FollowerCount, p => p.FollowerCount > 0 ? p.FollowerCount - 1 : 0),
+                    cancellationToken);
         }
+
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation("Playlist {PlaylistId} unfollowed/unliked by user {UserId}", request.PlaylistId, userId);
         return Result<PlaylistError, bool>.Success(true);

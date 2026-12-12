@@ -31,6 +31,7 @@ public class CreateSingleTests : CatalogIntegrationTestBase
             _currentUserMock.Object,
             Mock.Of<ILogger<CreateAlbumCommandHandler>>());
         var createTrackHandler = new CreateTrackCommandHandler(
+            DbContext,
             CreateRepository<Track>(),
             CreateRepository<Album>(),
             _senderMock.Object,
@@ -114,6 +115,7 @@ public class CreateSingleTests : CatalogIntegrationTestBase
 
         // Verify Album
         var savedAlbum = await DbContext.Albums
+            .AsNoTracking()
             .Include(a => a.Tracks)
                 .ThenInclude(t => t.TrackFile)
             .Include(a => a.Tracks)

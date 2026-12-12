@@ -17,6 +17,7 @@ public class DeleteTrackTests : CatalogIntegrationTestBase
     private DeleteTrackCommandHandler BuildHandler()
     {
         return new(
+            DbContext,
             CreateRepository<Track>(),
             CreateRepository<Album>(),
             _currentUserMock.Object,

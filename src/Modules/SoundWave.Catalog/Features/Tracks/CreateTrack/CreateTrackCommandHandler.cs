@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
+using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Features.Genres.ValidateGenresExist;
@@ -15,6 +16,7 @@ namespace SoundWave.Catalog.Features.Tracks.CreateTrack;
 /// Only the album's primary artist (Order = 0) may create tracks.
 /// </summary>
 internal class CreateTrackCommandHandler(
+    CatalogDbContext dbContext,
     ICatalogRepository<Track> trackRepository,
     ICatalogRepository<Album> albumRepository,
     ISender sender,
@@ -30,14 +32,12 @@ internal class CreateTrackCommandHandler(
         if (!validation.IsSuccess)
             return Result<CatalogError, CreateTrackResponse>.Failure(validation.Error, validation.ErrorMessage);
 
-        var (primaryArtistId, nextTrackNumber) = validation.Data;
-        var response = await CreateAndSaveTrackAsync(request, primaryArtistId, nextTrackNumber, cancellationToken);
-        return Result<CatalogError, CreateTrackResponse>.Success(response);
+        return await CreateAndSaveTrackAsync(request, validation.Data, cancellationToken);
     }
 
     #region Private Methods
 
-    private async Task<Result<CatalogError, (Guid PrimaryArtistId, int NextTrackNumber)>> ValidateAsync(
+    private async Task<Result<CatalogError, Guid>> ValidateAsync(
         CreateTrackCommand request,
         CancellationToken cancellationToken)
     {
@@ -52,27 +52,26 @@ internal class CreateTrackCommandHandler(
                 PrimaryArtistId = a.AlbumArtists
                     .Where(aa => aa.Order == 0 && aa.Artist.UserId == userId)
                     .Select(aa => (Guid?)aa.ArtistId)
-                    .FirstOrDefault(),
-                NextTrackNumber = a.TrackCount + 1
+                    .FirstOrDefault()
             })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (albumValidation is null)
         {
             logger.LogWarning("Create track rejected — album {AlbumId} not found", request.AlbumId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.AlbumNotFound, $"Album '{request.AlbumId}' not found.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumNotFound, $"Album '{request.AlbumId}' not found.");
         }
 
         if (albumValidation.PrimaryArtistId is null)
         {
             logger.LogWarning("Create track rejected — user {UserId} is not the primary artist of album {AlbumId}", userId, request.AlbumId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.UnauthorizedAlbumAccess, "Only the primary artist can add tracks to this album.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.UnauthorizedAlbumAccess, "Only the primary artist can add tracks to this album.");
         }
 
         if (albumValidation.IsPublished)
         {
             logger.LogWarning("Create track rejected — album {AlbumId} is already published", request.AlbumId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.AlbumAlreadyPublished, "Cannot add tracks to an album that has already been published.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumAlreadyPublished, "Cannot add tracks to an album that has already been published.");
         }
 
         if (request.GenreIds is { Count: > 0 })
@@ -81,19 +80,37 @@ internal class CreateTrackCommandHandler(
             if (!allGenresExist)
             {
                 logger.LogWarning("Create track rejected — one or more genre IDs are invalid");
-                return Result<CatalogError, (Guid, int)>.Failure(CatalogError.InvalidGenreId, "One or more specified genre IDs do not exist.");
+                return Result<CatalogError, Guid>.Failure(CatalogError.InvalidGenreId, "One or more specified genre IDs do not exist.");
             }
         }
 
-        return Result<CatalogError, (Guid, int)>.Success((albumValidation.PrimaryArtistId.Value, albumValidation.NextTrackNumber));
+        return Result<CatalogError, Guid>.Success(albumValidation.PrimaryArtistId.Value);
     }
 
-    private async Task<CreateTrackResponse> CreateAndSaveTrackAsync(
+    private async Task<Result<CatalogError, CreateTrackResponse>> CreateAndSaveTrackAsync(
         CreateTrackCommand request,
         Guid primaryArtistId,
-        int nextTrackNumber,
         CancellationToken cancellationToken)
     {
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var reserved = await albumRepository.GetAll()
+            .Where(a => a.Id == request.AlbumId && !a.IsPublished)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.TrackCount, a => a.TrackCount + 1), cancellationToken);
+
+        if (reserved == 0)
+        {
+            logger.LogWarning("Create track rejected — album {AlbumId} was published or deleted during the request", request.AlbumId);
+            return Result<CatalogError, CreateTrackResponse>.Failure(CatalogError.AlbumAlreadyPublished, "Cannot add tracks to an album that has already been published.");
+        }
+
+        var nextTrackNumber = await albumRepository.GetAll()
+            .Where(a => a.Id == request.AlbumId)
+            .Select(a => a.TrackCount)
+            .FirstAsync(cancellationToken);
+
         var track = new Track
         {
             Id = Guid.CreateVersion7(),
@@ -127,20 +144,14 @@ internal class CreateTrackCommandHandler(
         }
 
         await trackRepository.Add(track, cancellationToken);
-
-        // Update denormalized track count directly on Album via SaveInclude
-        var album = new Album
-        {
-            Id = request.AlbumId,
-            TrackCount = nextTrackNumber
-        };
-        albumRepository.SaveInclude(album, nameof(Album.TrackCount));
-
         await trackRepository.SaveChanges(cancellationToken);
+
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation("Track '{TrackTitle}' ({TrackId}) created in album {AlbumId} as track #{TrackNumber}", track.Title, track.Id, request.AlbumId, track.TrackNumber);
 
-        return new CreateTrackResponse(track.Id, track.TrackNumber);
+        return Result<CatalogError, CreateTrackResponse>.Success(new CreateTrackResponse(track.Id, track.TrackNumber));
     }
 
     #endregion

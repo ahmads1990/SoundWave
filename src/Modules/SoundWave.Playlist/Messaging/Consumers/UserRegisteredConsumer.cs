@@ -5,6 +5,7 @@ using SoundWave.Identity.Contracts.IntegrationEvents;
 using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Data;
+using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.Playlist.Messaging.Consumers;
 
@@ -48,7 +49,16 @@ internal sealed class UserRegisteredConsumer(
         };
 
         dbContext.Playlists.Add(playlist);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
+        {
+            dbContext.Entry(playlist).State = EntityState.Detached;
+            logger.LogInformation("Liked Songs playlist already exists for user {UserId} — ignoring duplicate event", userId);
+            return;
+        }
 
         logger.LogInformation("Liked Songs playlist {PlaylistId} provisioned for user {UserId}", playlist.Id, userId);
     }
