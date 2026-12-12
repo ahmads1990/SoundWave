@@ -52,7 +52,7 @@ internal class GetTrackUploadUrlCommandHandler(
             .Include(t => t.Album)
                 .ThenInclude(a => a.AlbumArtists)
                     .ThenInclude(aa => aa.Artist)
-            .FirstOrDefaultAsync(t => t.Id == request.TrackId && !t.IsDeleted, cancellationToken);
+            .FirstOrDefaultAsync(t => t.Id == request.TrackId, cancellationToken);
 
         if (track is null)
         {
@@ -92,6 +92,8 @@ internal class GetTrackUploadUrlCommandHandler(
             request.ContentType,
             cancellationToken: cancellationToken);
 
+        Guid? previousFileId = track.TrackFile?.FileId;
+
         var fileMetadata = FileMetadata.CreatePendingUpload(
             fileId,
             storageKey,
@@ -101,15 +103,14 @@ internal class GetTrackUploadUrlCommandHandler(
             request.FileSizeBytes);
         await fileMetadataRepository.AddAsync(fileMetadata, cancellationToken);
 
-        if (track.TrackFile != null && track.TrackFile.FileId.HasValue)
-        {
-            Guid previousFileId = track.TrackFile.FileId.Value;
-            await DeletePreviousFileAsync(track.Id, previousFileId, cancellationToken);
-        }
-
         track.SetPendingUpload(fileId, storageKey, request.FileSizeBytes);
 
         await trackRepository.SaveChanges(cancellationToken);
+
+        if (previousFileId.HasValue && previousFileId.Value != fileId)
+        {
+            await DeletePreviousFileAsync(track.Id, previousFileId.Value, cancellationToken);
+        }
 
         logger.LogInformation("Generated presigned audio upload URL for track {TrackId} at key {StorageKey}", track.Id, storageKey);
 

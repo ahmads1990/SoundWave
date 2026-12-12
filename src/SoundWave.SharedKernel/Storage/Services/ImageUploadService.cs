@@ -60,8 +60,6 @@ public class ImageUploadService : IImageUploadService
             validated.ContentType,
             validated.SizeBytes);
 
-        await _fileMetadataRepository.AddAsync(fileMetadata, cancellationToken);
-
         try
         {
             if (stream.CanSeek)
@@ -79,6 +77,16 @@ public class ImageUploadService : IImageUploadService
             _logger.LogError(ex, "Failed to upload image {FileId} to storage key {StorageKey}", fileId, storageKey);
             return Result<SharedKernelError, ImageUploadResult>.Failure(
                 SharedKernelError.StorageUnavailable, "Object storage upload failed. Please try again.");
+        }
+
+        try
+        {
+            await _fileMetadataRepository.AddAsync(fileMetadata, cancellationToken);
+        }
+        catch
+        {
+            try { await _storageService.DeleteAsync(storageKey, cancellationToken); } catch { }
+            throw;
         }
 
         var publicUrl = _storageService.GetPublicUrl(storageKey);
