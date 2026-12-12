@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 
 namespace SoundWave.Catalog.Data.Config;
@@ -8,7 +9,7 @@ internal class TrackFileConfiguration : IEntityTypeConfiguration<TrackFile>
 {
     public void Configure(EntityTypeBuilder<TrackFile> builder)
     {
-        builder.ToTable("TrackFiles");
+        builder.ToTable("TrackFiles", Constants.SCHEMA_NAME);
 
         builder.HasKey(tf => tf.TrackId);
 

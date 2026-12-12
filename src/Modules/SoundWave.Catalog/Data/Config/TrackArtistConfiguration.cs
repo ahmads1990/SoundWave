@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 
 namespace SoundWave.Catalog.Data.Config;
@@ -8,7 +9,7 @@ internal class TrackArtistConfiguration : IEntityTypeConfiguration<TrackArtist>
 {
     public void Configure(EntityTypeBuilder<TrackArtist> builder)
     {
-        builder.ToTable("TrackArtists");
+        builder.ToTable("TrackArtists", Constants.SCHEMA_NAME);
 
         builder.HasKey(ta => new { ta.TrackId, ta.ArtistId });
 

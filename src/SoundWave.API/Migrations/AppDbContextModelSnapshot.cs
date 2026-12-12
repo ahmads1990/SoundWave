@@ -240,7 +240,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Albums", (string)null);
+                    b.ToTable("Albums", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.AlbumArtist", b =>
@@ -258,7 +258,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("ArtistId");
 
-                    b.ToTable("AlbumArtists", (string)null);
+                    b.ToTable("AlbumArtists", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.AlbumGenre", b =>
@@ -273,7 +273,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("GenreId");
 
-                    b.ToTable("AlbumGenres", (string)null);
+                    b.ToTable("AlbumGenres", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.Artist", b =>
@@ -326,7 +326,7 @@ namespace SoundWave.API.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Artists", (string)null);
+                    b.ToTable("Artists", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.ArtistAccountApproval", b =>
@@ -379,7 +379,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ArtistAccountApprovals", (string)null);
+                    b.ToTable("ArtistAccountApprovals", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.Genre", b =>
@@ -400,7 +400,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Genres", (string)null);
+                    b.ToTable("Genres", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.Track", b =>
@@ -448,7 +448,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("AlbumId");
 
-                    b.ToTable("Tracks", (string)null);
+                    b.ToTable("Tracks", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.TrackArtist", b =>
@@ -466,7 +466,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("ArtistId");
 
-                    b.ToTable("TrackArtists", (string)null);
+                    b.ToTable("TrackArtists", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.TrackFile", b =>
@@ -523,7 +523,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasKey("TrackId");
 
-                    b.ToTable("TrackFiles", (string)null);
+                    b.ToTable("TrackFiles", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Catalog.Data.Entities.TrackGenre", b =>
@@ -538,7 +538,7 @@ namespace SoundWave.API.Migrations
 
                     b.HasIndex("GenreId");
 
-                    b.ToTable("TrackGenres", (string)null);
+                    b.ToTable("TrackGenres", "Catalog");
                 });
 
             modelBuilder.Entity("SoundWave.Identity.Data.Entites.AdminProfile", b =>
