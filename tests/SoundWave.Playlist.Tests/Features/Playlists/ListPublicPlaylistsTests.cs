@@ -64,5 +64,25 @@ public class ListPublicPlaylistsTests : PlaylistIntegrationTestBase
         result.IsSuccess.Should().BeTrue();
         result.Data!.Items.Should().HaveCount(1);
         result.Data.Items.First().Title.Should().Be("Jazz Lounge");
+        _cachingServiceMock.Verify(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _cachingServiceMock.Verify(c => c.AddAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 0, 1)]
+    [InlineData(-5, 500, 0, 100)]
+    public async Task Handle_ShouldClampPaginationBounds(int pageIndex, int pageSize, int expectedPageIndex, int expectedPageSize)
+    {
+        var p1 = new Data.Entities.Playlist { Title = "Playlist A", Visibility = PlaylistVisibility.Public, IsSystem = false };
+        var p2 = new Data.Entities.Playlist { Title = "Playlist B", Visibility = PlaylistVisibility.Public, IsSystem = false };
+        await SeedAsync(p1, p2);
+
+        var query = new ListPublicPlaylistsQuery(PageIndex: pageIndex, PageSize: pageSize);
+        var result = await BuildHandler().Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data!.PageIndex.Should().Be(expectedPageIndex);
+        result.Data.PageSize.Should().Be(expectedPageSize);
+        result.Data.Items.Should().HaveCount(expectedPageSize == 1 ? 1 : 2);
     }
 }

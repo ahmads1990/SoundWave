@@ -5,7 +5,7 @@ using MimeKit;
 using SoundWave.SharedKernel.Configs;
 using SoundWave.SharedKernel.Interfaces;
 using SoundWave.SharedKernel.Models;
-using System.Text.RegularExpressions;
+using System.Net;
 
 namespace SoundWave.SharedKernel.Services;
 
@@ -166,7 +166,8 @@ public class EmailService : IEmailService
         {
             foreach (var (key, value) in templateModel)
             {
-                body = Regex.Replace(body, $"{{{{{key}}}}}", value, RegexOptions.IgnoreCase);
+                var safeValue = isHtml ? WebUtility.HtmlEncode(value ?? string.Empty) : (value ?? string.Empty);
+                body = body.Replace($"{{{{{key}}}}}", safeValue, StringComparison.OrdinalIgnoreCase);
             }
         }
 
