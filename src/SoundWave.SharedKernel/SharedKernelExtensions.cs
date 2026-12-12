@@ -123,6 +123,21 @@ public static class SharedKernelExtensions
 
         services.AddMassTransit(x =>
         {
+            // Single shared transactional outbox on SharedKernelDbContext
+            x.AddEntityFrameworkOutbox<SharedKernelDbContext>(o =>
+            {
+                o.UseSqlServer();
+                o.UseBusOutbox();
+            });
+
+            x.AddConfigureEndpointsCallback((context, name, cfg) =>
+            {
+                if (name != "s3-bucket-notifications")
+                {
+                    cfg.UseEntityFrameworkOutbox<SharedKernelDbContext>(context);
+                }
+            });
+
             // Register shared storage notifications consumer
             x.AddConsumer<BucketNotificationConsumer>();
 

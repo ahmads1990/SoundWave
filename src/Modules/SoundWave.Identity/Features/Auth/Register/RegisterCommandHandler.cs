@@ -47,11 +47,10 @@ internal class RegisterCommandHandler(
             return validation;
 
         var (user, profile) = CreateUserWithProfile(request);
-        await SaveUserWithProfile(user, profile, cancellationToken);
+        await SaveUserWithProfile(user, profile, request.DisplayName, cancellationToken);
 
         var otp = await GenerateEmailVerificationOtp(user.Id);
         await publisher.Publish(new UserRegisteredNotification(user.Id, request.Email, request.DisplayName, otp), cancellationToken);
-        await publishEndpoint.Publish(new UserRegisteredEvent(user.Id, request.Email, request.DisplayName), cancellationToken);
 
         return Result<IdentityError, Guid>.Success(user.Id);
     }
@@ -107,10 +106,15 @@ internal class RegisterCommandHandler(
     /// <param name="profile">The UserProfile entity to add.</param>
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
     /// <returns>A task representing the asynchronous save operation.</returns>
-    private async Task SaveUserWithProfile(User user, UserProfile profile, CancellationToken cancellationToken = default)
+    private async Task SaveUserWithProfile(
+        User user,
+        UserProfile profile,
+        string displayName,
+        CancellationToken cancellationToken = default)
     {
         await userRepository.Add(user, cancellationToken);
         await userProfileRepository.Add(profile, cancellationToken);
+        await publishEndpoint.Publish(new UserRegisteredEvent(user.Id, user.Email, displayName), cancellationToken);
         await userRepository.SaveChanges(cancellationToken);
 
         logger.LogInformation("User {UserId} registered successfully", user.Id);

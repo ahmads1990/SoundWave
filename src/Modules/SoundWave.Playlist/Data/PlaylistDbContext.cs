@@ -22,8 +22,11 @@ internal class PlaylistDbContext : BaseModuleDbContext
     public DbSet<LikedPlaylist> LikedPlaylists { get; set; } = default!;
     public DbSet<PlaylistCollaborator> PlaylistCollaborators { get; set; } = default!;
 
-    public PlaylistDbContext(DbContextOptions<PlaylistDbContext> options, ICurrentUserService currentUserService)
-        : base(options, currentUserService)
+    public PlaylistDbContext(
+        DbContextOptions<PlaylistDbContext> options,
+        ICurrentUserService currentUserService,
+        SharedKernelDbContext? outboxDbContext = null)
+        : base(options, currentUserService, outboxDbContext)
     {
     }
 }

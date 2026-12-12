@@ -20,8 +20,11 @@ internal class IdentityDbContext : BaseModuleDbContext
 
     #endregion
 
-    public IdentityDbContext(DbContextOptions<IdentityDbContext> options, ICurrentUserService currentUserService)
-        : base(options, currentUserService)
+    public IdentityDbContext(
+        DbContextOptions<IdentityDbContext> options,
+        ICurrentUserService currentUserService,
+        SharedKernelDbContext? outboxDbContext = null)
+        : base(options, currentUserService, outboxDbContext)
     {
     }
 }

@@ -26,8 +26,11 @@ internal class CatalogDbContext : BaseModuleDbContext
     public DbSet<TrackGenre> TrackGenres { get; set; } = default!;
     public DbSet<AlbumGenre> AlbumGenres { get; set; } = default!;
 
-    public CatalogDbContext(DbContextOptions<CatalogDbContext> options, ICurrentUserService currentUserService)
-        : base(options, currentUserService)
+    public CatalogDbContext(
+        DbContextOptions<CatalogDbContext> options,
+        ICurrentUserService currentUserService,
+        SharedKernelDbContext? outboxDbContext = null)
+        : base(options, currentUserService, outboxDbContext)
     {
     }
 }

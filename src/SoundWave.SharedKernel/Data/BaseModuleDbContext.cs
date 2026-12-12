@@ -1,4 +1,5 @@
 using System.Reflection;
+using MassTransit.EntityFrameworkCoreIntegration;
 using Microsoft.EntityFrameworkCore;
 using SoundWave.SharedKernel.Entities;
 using SoundWave.SharedKernel.Interfaces;
@@ -16,6 +17,7 @@ namespace SoundWave.SharedKernel.Data;
 public abstract class BaseModuleDbContext : DbContext
 {
     private readonly ICurrentUserService _currentUserService;
+    private readonly SharedKernelDbContext? _outboxDbContext;
 
     /// <summary>
     /// The database schema name to which all tables of this module belong.
@@ -24,9 +26,11 @@ public abstract class BaseModuleDbContext : DbContext
 
     protected BaseModuleDbContext(
         DbContextOptions options,
-        ICurrentUserService currentUserService) : base(options)
+        ICurrentUserService currentUserService,
+        SharedKernelDbContext? outboxDbContext = null) : base(options)
     {
         _currentUserService = currentUserService;
+        _outboxDbContext = outboxDbContext;
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -65,7 +69,38 @@ public abstract class BaseModuleDbContext : DbContext
             }
         }
 
+        StageSharedOutboxEntries();
+
         return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void StageSharedOutboxEntries()
+    {
+        if (_outboxDbContext is null || ReferenceEquals(this, _outboxDbContext) || !_outboxDbContext.ChangeTracker.HasChanges())
+            return;
+
+        var outboxStates = _outboxDbContext.ChangeTracker.Entries<OutboxState>()
+            .Where(e => e.State == EntityState.Added)
+            .ToList();
+
+        foreach (var entry in outboxStates)
+        {
+            var entity = entry.Entity;
+            entry.State = EntityState.Detached;
+            Set<OutboxState>().Add(entity);
+        }
+
+        var outboxMessages = _outboxDbContext.ChangeTracker.Entries<OutboxMessage>()
+            .Where(e => e.State == EntityState.Added)
+            .ToList();
+
+        foreach (var entry in outboxMessages)
+        {
+            var entity = entry.Entity;
+            entry.State = EntityState.Detached;
+            entity.SequenceNumber = 0;
+            Set<OutboxMessage>().Add(entity);
+        }
     }
 }
 

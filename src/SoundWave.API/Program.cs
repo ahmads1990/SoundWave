@@ -68,11 +68,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString, sql =>
         sql.MigrationsAssembly(typeof(AppDbContext).Assembly.GetName().Name)));
 
-// ── MassTransit — RabbitMQ transport + module outboxes + consumers ───────────
+// ── MassTransit — RabbitMQ transport + shared outbox + consumers ───────────
 builder.Services.AddMassTransitBus(builder.Configuration, x =>
 {
-    CatalogModule.ConfigureMassTransitOutbox(x);
-    PlaylistModule.ConfigureMassTransitOutbox(x);
     IdentityModule.RegisterConsumers(x);
     CatalogModule.RegisterConsumers(x);
     PlaylistModule.RegisterConsumers(x);

@@ -23,18 +23,6 @@ public static class PlaylistModule
     public static Assembly Assembly => typeof(PlaylistModule).Assembly;
 
     /// <summary>
-    /// Configures the transactional outbox on PlaylistDbContext for MassTransit.
-    /// </summary>
-    public static void ConfigureMassTransitOutbox(IBusRegistrationConfigurator configurator)
-    {
-        configurator.AddEntityFrameworkOutbox<PlaylistDbContext>(o =>
-        {
-            o.UseSqlServer();
-            o.UseBusOutbox();
-        });
-    }
-
-    /// <summary>
     /// Registers MassTransit message consumers for the Playlist module.
     /// </summary>
     public static void RegisterConsumers(IBusRegistrationConfigurator configurator)

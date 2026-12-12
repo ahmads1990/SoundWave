@@ -22,18 +22,6 @@ public static class CatalogModule
     public static Assembly Assembly => typeof(CatalogModule).Assembly;
 
     /// <summary>
-    /// Configures the transactional outbox on CatalogDbContext for MassTransit.
-    /// </summary>
-    public static void ConfigureMassTransitOutbox(IBusRegistrationConfigurator configurator)
-    {
-        configurator.AddEntityFrameworkOutbox<CatalogDbContext>(o =>
-        {
-            o.UseSqlServer();
-            o.UseBusOutbox();
-        });
-    }
-
-    /// <summary>
     /// Registers all MassTransit consumers for the Catalog module.
     /// </summary>
     public static void RegisterConsumers(IBusRegistrationConfigurator configurator)
