@@ -101,13 +101,6 @@ internal class LoginCommandHandler(
         return Result<IdentityError, UserTokensDto>.Success(tokens);
     }
 
-    private async Task<(int Count, bool IsFirst)> ReadAndIncrement(string key, CancellationToken cancellationToken = default)
-    {
-        var cachedFailedCount = await cachingService.GetAsync(key, cancellationToken);
-        var isFirstAttempt = !int.TryParse(cachedFailedCount, out var currentFailedAttempts);
-        return (currentFailedAttempts + 1, isFirstAttempt);
-    }
-
     private async Task LockUser(Guid userId, DateTime lockoutTime, CancellationToken cancellationToken = default)
     {
         var user = new User { Id = userId, LockoutUntilUtc = lockoutTime };
@@ -136,9 +129,15 @@ internal class LoginCommandHandler(
         var softLockKey = Constants.Caching.GetUserFailedLoginKey(userInfo.Id);
         var hardLockKey = Constants.Caching.GetUserHardFailedLoginKey(userInfo.Id);
 
-        // Fetch current cache values and increment them in-memory
-        var (failedCount, isFirstAttempt) = await ReadAndIncrement(softLockKey, cancellationToken);
-        var (hardFailedCount, isFirstHardAttempt) = await ReadAndIncrement(hardLockKey, cancellationToken);
+        // Atomically increment both counters, preserving each key's initial fixed-window TTL.
+        var failedCount = await cachingService.IncrementAsync(
+            softLockKey,
+            TimeSpan.FromMinutes(Constants.Caching.UserFailedLoginTtlMinutes),
+            cancellationToken);
+        var hardFailedCount = await cachingService.IncrementAsync(
+            hardLockKey,
+            TimeSpan.FromMinutes(Constants.Caching.UserHardFailedLoginTtlMinutes),
+            cancellationToken);
 
         // 1. Evaluate Hard Lockout 
         if (hardFailedCount >= Constants.MAX_HARD_FAILED_LOGIN_ATTEMPTS)
@@ -164,14 +163,6 @@ internal class LoginCommandHandler(
 
             return Result<IdentityError, UserTokensDto>.Failure(IdentityError.AccountTemporarilyLocked);
         }
-
-        // 3. Persist updated counters (No thresholds hit yet)
-        // We only set the TTL on the very first attempt to ensure the time window doesn't slide/reset.
-        var ttl = isFirstAttempt ? TimeSpan.FromMinutes(Constants.Caching.UserFailedLoginTtlMinutes) : (TimeSpan?)null;
-        var ttlHard = isFirstHardAttempt ? TimeSpan.FromMinutes(Constants.Caching.UserHardFailedLoginTtlMinutes) : (TimeSpan?)null;
-
-        await cachingService.AddAsync(softLockKey, failedCount.ToString(), ttl, cancellationToken);
-        await cachingService.AddAsync(hardLockKey, hardFailedCount.ToString(), ttlHard, cancellationToken);
 
         return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidCredentials);
     }

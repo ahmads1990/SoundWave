@@ -51,8 +51,8 @@ public class LoginTests : IdentityIntegrationTestBase
         });
 
         _cachingServiceMock
-            .Setup(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("0");
+            .Setup(c => c.IncrementAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
 
         var handler = BuildHandler();
         var command = new LoginCommand("user@example.com", "WrongPassword123!");
@@ -61,6 +61,18 @@ public class LoginTests : IdentityIntegrationTestBase
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Be(IdentityError.InvalidCredentials);
+        _cachingServiceMock.Verify(
+            c => c.IncrementAsync(
+                Constants.Caching.GetUserFailedLoginKey(userId),
+                TimeSpan.FromMinutes(Constants.Caching.UserFailedLoginTtlMinutes),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _cachingServiceMock.Verify(
+            c => c.IncrementAsync(
+                Constants.Caching.GetUserHardFailedLoginKey(userId),
+                TimeSpan.FromMinutes(Constants.Caching.UserHardFailedLoginTtlMinutes),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -142,8 +154,17 @@ public class LoginTests : IdentityIntegrationTestBase
         });
 
         _cachingServiceMock
-            .Setup(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Constants.MAX_FAILED_LOGIN_ATTEMPTS - 1).ToString());
+            .Setup(c => c.IncrementAsync(
+                Constants.Caching.GetUserFailedLoginKey(userId),
+                TimeSpan.FromMinutes(Constants.Caching.UserFailedLoginTtlMinutes),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Constants.MAX_FAILED_LOGIN_ATTEMPTS);
+        _cachingServiceMock
+            .Setup(c => c.IncrementAsync(
+                Constants.Caching.GetUserHardFailedLoginKey(userId),
+                TimeSpan.FromMinutes(Constants.Caching.UserHardFailedLoginTtlMinutes),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Constants.MAX_FAILED_LOGIN_ATTEMPTS);
 
         var handler = BuildHandler();
         var command = new LoginCommand("user@example.com", "WrongPassword123!");
