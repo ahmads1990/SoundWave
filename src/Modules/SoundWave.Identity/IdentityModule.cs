@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SoundWave.Identity.Data;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.Identity.Data.Repository;
+using SoundWave.Identity.Data.Seed;
 using SoundWave.Identity.Messaging.Consumers;
 using SoundWave.Identity.Services;
 using SoundWave.SharedKernel;
@@ -46,6 +47,16 @@ public static class IdentityModule
     public static void RegisterConsumers(IBusRegistrationConfigurator configurator)
     {
         configurator.AddConsumer<ArtistApplicationApprovedConsumer>();
+    }
+
+    /// <summary>
+    /// Seeds development demo accounts idempotently.
+    /// </summary>
+    public static async Task SeedDevDataAsync(IServiceProvider services, CancellationToken ct = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        await IdentitySeedData.SeedDevAsync(db, ct);
     }
 
     /// <summary>

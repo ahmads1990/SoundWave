@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SoundWave.Identity.Common;
 using SoundWave.Identity.Data.Entites;
-using SoundWave.Identity.Data.Seed;
 using SoundWave.SharedKernel.Data;
 using SoundWave.SharedKernel.Interfaces;
 
@@ -24,13 +23,5 @@ internal class IdentityDbContext : BaseModuleDbContext
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options, ICurrentUserService currentUserService)
         : base(options, currentUserService)
     {
-    }
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        base.OnModelCreating(modelBuilder);
-
-        // Seed initial data
-        IdentitySeedData.Seed(modelBuilder);
     }
 }

@@ -123,6 +123,15 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+
+    try
+    {
+        await IdentityModule.SeedDevDataAsync(app.Services);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Skipping Development identity seeding during startup.");
+    }
 }
 else
 {

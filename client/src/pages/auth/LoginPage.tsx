@@ -25,32 +25,34 @@ interface DemoAccount {
   badgeColor: string;
 }
 
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    role: 'Admin',
-    name: 'System Admin',
-    email: 'admin@soundwave.com',
-    password: 'Password123!',
-    description: 'Full moderation & platform admin',
-    badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  },
-  {
-    role: 'Artist',
-    name: 'Luna Echo',
-    email: 'artist@soundwave.com',
-    password: 'Password123!',
-    description: 'Music catalog & artist studio',
-    badgeColor: 'bg-spotify-green/20 text-spotify-green border-spotify-green/30',
-  },
-  {
-    role: 'Listener',
-    name: 'Alex Rivera',
-    email: 'listener@soundwave.com',
-    password: 'Password123!',
-    description: 'Streaming & playlists exploration',
-    badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
-  },
-];
+const DEMO_ACCOUNTS: DemoAccount[] = import.meta.env.DEV
+  ? [
+      {
+        role: 'Admin',
+        name: 'System Admin',
+        email: 'admin@soundwave.com',
+        password: 'Password123!',
+        description: 'Full moderation & platform admin',
+        badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+      },
+      {
+        role: 'Artist',
+        name: 'Luna Echo',
+        email: 'artist@soundwave.com',
+        password: 'Password123!',
+        description: 'Music catalog & artist studio',
+        badgeColor: 'bg-spotify-green/20 text-spotify-green border-spotify-green/30',
+      },
+      {
+        role: 'Listener',
+        name: 'Alex Rivera',
+        email: 'listener@soundwave.com',
+        password: 'Password123!',
+        description: 'Streaming & playlists exploration',
+        badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+      },
+    ]
+  : [];
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,97 +93,98 @@ export const LoginPage: React.FC = () => {
 
   return (
     <>
-      {/* Floating Demo Accounts Helper on the Left */}
-      {isCollapsed ? (
-        <button
-          type="button"
-          onClick={() => setIsCollapsed(false)}
-          className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-40 flex items-center gap-2 px-3 py-2.5 rounded-full bg-spotify-card border border-white/15 hover:border-spotify-green/50 shadow-2xl text-xs font-semibold text-white transition-all hover:scale-105 group backdrop-blur-md"
-          title="Show Demo Accounts"
-          aria-label="Show Demo Accounts"
-        >
-          <Sparkles className="w-4 h-4 text-spotify-green animate-pulse" />
-          <span className="hidden sm:inline">Demo Logins</span>
-          <ChevronRight className="w-3.5 h-3.5 text-spotify-muted group-hover:text-white" />
-        </button>
-      ) : (
-        <aside
-          aria-label="Demo credentials helper"
-          className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-40 w-72 sm:w-80 bg-[#121212]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl text-white transition-all animate-in fade-in slide-in-from-left-4 duration-200"
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-spotify-green/20 border border-spotify-green/30 flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-spotify-green" />
+      {/* Floating Demo Accounts Helper on the Left (Dev only) */}
+      {import.meta.env.DEV &&
+        (isCollapsed ? (
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(false)}
+            className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-40 flex items-center gap-2 px-3 py-2.5 rounded-full bg-spotify-card border border-white/15 hover:border-spotify-green/50 shadow-2xl text-xs font-semibold text-white transition-all hover:scale-105 group backdrop-blur-md"
+            title="Show Demo Accounts"
+            aria-label="Show Demo Accounts"
+          >
+            <Sparkles className="w-4 h-4 text-spotify-green animate-pulse" />
+            <span className="hidden sm:inline">Demo Logins</span>
+            <ChevronRight className="w-3.5 h-3.5 text-spotify-muted group-hover:text-white" />
+          </button>
+        ) : (
+          <aside
+            aria-label="Demo credentials helper"
+            className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-40 w-72 sm:w-80 bg-[#121212]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl text-white transition-all animate-in fade-in slide-in-from-left-4 duration-200"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-spotify-green/20 border border-spotify-green/30 flex items-center justify-center">
+                  <Sparkles className="w-4 h-4 text-spotify-green" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">Demo Logins</h3>
+                  <p className="text-[10px] text-spotify-muted">1-click auto-fill credentials</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-white">Demo Logins</h3>
-                <p className="text-[10px] text-spotify-muted">1-click auto-fill credentials</p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsCollapsed(true)}
+                className="p-1 rounded-md text-spotify-muted hover:text-white hover:bg-white/10 transition-colors"
+                title="Minimize demo panel"
+                aria-label="Minimize"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsCollapsed(true)}
-              className="p-1 rounded-md text-spotify-muted hover:text-white hover:bg-white/10 transition-colors"
-              title="Minimize demo panel"
-              aria-label="Minimize"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          </div>
 
-          <div className="space-y-2 mt-3">
-            {DEMO_ACCOUNTS.map((acc) => {
-              const isSelected = selectedRole === acc.role;
-              return (
-                <button
-                  key={acc.role}
-                  type="button"
-                  onClick={() => handleSelectDemo(acc)}
-                  className={`w-full text-left p-2.5 rounded-xl border transition-all text-xs flex flex-col gap-1 group relative ${
-                    isSelected
-                      ? 'bg-white/10 border-spotify-green shadow-md shadow-spotify-green/10'
-                      : 'bg-[#181818]/80 hover:bg-[#222222] border-white/5 hover:border-white/20'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      {acc.role === 'Admin' && <Shield className="w-3.5 h-3.5 text-purple-400" />}
-                      {acc.role === 'Artist' && <Music className="w-3.5 h-3.5 text-spotify-green" />}
-                      {acc.role === 'Listener' && <Headphones className="w-3.5 h-3.5 text-sky-400" />}
-                      <span className="font-semibold text-white">{acc.name}</span>
+            <div className="space-y-2 mt-3">
+              {DEMO_ACCOUNTS.map((acc) => {
+                const isSelected = selectedRole === acc.role;
+                return (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    onClick={() => handleSelectDemo(acc)}
+                    className={`w-full text-left p-2.5 rounded-xl border transition-all text-xs flex flex-col gap-1 group relative ${
+                      isSelected
+                        ? 'bg-white/10 border-spotify-green shadow-md shadow-spotify-green/10'
+                        : 'bg-[#181818]/80 hover:bg-[#222222] border-white/5 hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        {acc.role === 'Admin' && <Shield className="w-3.5 h-3.5 text-purple-400" />}
+                        {acc.role === 'Artist' && <Music className="w-3.5 h-3.5 text-spotify-green" />}
+                        {acc.role === 'Listener' && <Headphones className="w-3.5 h-3.5 text-sky-400" />}
+                        <span className="font-semibold text-white">{acc.name}</span>
+                      </div>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium border ${acc.badgeColor}`}>
+                        {acc.role}
+                      </span>
                     </div>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium border ${acc.badgeColor}`}>
-                      {acc.role}
-                    </span>
-                  </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-spotify-muted group-hover:text-white">
-                    <span className="truncate">{acc.email}</span>
-                    {isSelected ? (
-                      <span className="flex items-center gap-1 text-[10px] text-spotify-green font-semibold">
-                        <Check className="w-3 h-3" /> Selected
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-spotify-muted group-hover:text-spotify-green transition-colors">
-                        Auto-fill &rarr;
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[10px] text-spotify-subdued">{acc.description}</div>
-                </button>
-              );
-            })}
-          </div>
+                    <div className="flex items-center justify-between text-[11px] text-spotify-muted group-hover:text-white">
+                      <span className="truncate">{acc.email}</span>
+                      {isSelected ? (
+                        <span className="flex items-center gap-1 text-[10px] text-spotify-green font-semibold">
+                          <Check className="w-3 h-3" /> Selected
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-spotify-muted group-hover:text-spotify-green transition-colors">
+                          Auto-fill &rarr;
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-spotify-subdued">{acc.description}</div>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-spotify-muted">
-            <span>Password for all:</span>
-            <code className="bg-black/50 px-1.5 py-0.5 rounded text-white font-mono text-[11px]">
-              Password123!
-            </code>
-          </div>
-        </aside>
-      )}
+            <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-spotify-muted">
+              <span>Password for all:</span>
+              <code className="bg-black/50 px-1.5 py-0.5 rounded text-white font-mono text-[11px]">
+                Password123!
+              </code>
+            </div>
+          </aside>
+        ))}
 
       {/* Main Login Form Container */}
       <div className="space-y-6">

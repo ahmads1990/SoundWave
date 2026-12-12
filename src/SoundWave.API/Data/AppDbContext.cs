@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using SoundWave.Catalog;
-using SoundWave.Identity.Data.Seed;
 using SoundWave.Playlist;
 using SoundWave.SharedKernel.Data;
 using SoundWave.SharedKernel.Entities;
@@ -30,9 +29,8 @@ public class AppDbContext : DbContext
         // SharedKernel entities (e.g. FileMetadata)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SharedKernelDbContext).Assembly);
 
-        // Identity module
+        // Identity module (dev demo users are seeded at startup in Development only)
         modelBuilder.ApplyConfigurationsFromAssembly(Identity.IdentityModule.Assembly);
-        IdentitySeedData.Seed(modelBuilder);
 
         // Catalog module
         modelBuilder.ApplyConfigurationsFromAssembly(CatalogModule.Assembly);

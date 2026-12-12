@@ -23,93 +23,109 @@ public static class IdentitySeedData
     // Pre-computed BCrypt hash for "Password123!"
     public const string DefaultPasswordHash = "$2a$11$AoniWBuNHQEcD61jvgci4OWzGxe4m54kcNj/hYXC2lzwH/hxJOoe2";
 
-    public static void Seed(ModelBuilder modelBuilder)
+    /// <summary>
+    /// Idempotently seeds demo accounts in Development environments only.
+    /// </summary>
+    internal static async Task SeedDevAsync(IdentityDbContext db, CancellationToken ct = default)
     {
-        // 1. Admin Account
-        modelBuilder.Entity<User>().HasData(new User
+        var adminExists = await db.Users.AnyAsync(
+            u => u.Id == AdminUserId || u.Email == "admin@soundwave.com", ct);
+        if (!adminExists)
         {
-            Id = AdminUserId,
-            Email = "admin@soundwave.com",
-            PasswordHash = DefaultPasswordHash,
-            Role = UserRole.Admin,
-            IsEmailVerified = true,
-            CreatedDate = new DateTime(2026, 6, 13, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
+            db.Users.Add(new User
+            {
+                Id = AdminUserId,
+                Email = "admin@soundwave.com",
+                PasswordHash = DefaultPasswordHash,
+                Role = UserRole.Admin,
+                IsEmailVerified = true,
+                CreatedDate = new DateTime(2026, 6, 13, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+            db.UserProfiles.Add(new UserProfile
+            {
+                Id = AdminUserProfileId,
+                UserId = AdminUserId,
+                FirstName = "System",
+                LastName = "Admin",
+                DisplayName = "Administrator",
+                Language = "en",
+                Gender = Gender.Other,
+                CreatedDate = new DateTime(2026, 6, 13, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+            db.AdminProfiles.Add(new AdminProfile
+            {
+                Id = AdminProfileId,
+                UserId = AdminUserId,
+                Department = "IT",
+                CanApproveArtists = true,
+                CanLockUsers = true,
+                CanViewAuditLogs = true,
+                CreatedDate = new DateTime(2026, 6, 13, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+        }
 
-        modelBuilder.Entity<UserProfile>().HasData(new UserProfile
+        var artistExists = await db.Users.AnyAsync(
+            u => u.Id == ArtistUserId || u.Email == "artist@soundwave.com", ct);
+        if (!artistExists)
         {
-            Id = AdminUserProfileId,
-            UserId = AdminUserId,
-            FirstName = "System",
-            LastName = "Admin",
-            DisplayName = "Administrator",
-            Language = "en",
-            Gender = Gender.Other,
-            CreatedDate = new DateTime(2026, 6, 13, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
+            db.Users.Add(new User
+            {
+                Id = ArtistUserId,
+                Email = "artist@soundwave.com",
+                PasswordHash = DefaultPasswordHash,
+                Role = UserRole.Artist,
+                IsEmailVerified = true,
+                CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+            db.UserProfiles.Add(new UserProfile
+            {
+                Id = ArtistUserProfileId,
+                UserId = ArtistUserId,
+                FirstName = "Luna",
+                LastName = "Echo",
+                DisplayName = "Luna Echo",
+                Language = "en",
+                Gender = Gender.Female,
+                CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+        }
 
-        modelBuilder.Entity<AdminProfile>().HasData(new AdminProfile
+        var listenerExists = await db.Users.AnyAsync(
+            u => u.Id == ListenerUserId || u.Email == "listener@soundwave.com", ct);
+        if (!listenerExists)
         {
-            Id = AdminProfileId,
-            UserId = AdminUserId,
-            Department = "IT",
-            CanApproveArtists = true,
-            CanLockUsers = true,
-            CanViewAuditLogs = true,
-            CreatedDate = new DateTime(2026, 6, 13, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
+            db.Users.Add(new User
+            {
+                Id = ListenerUserId,
+                Email = "listener@soundwave.com",
+                PasswordHash = DefaultPasswordHash,
+                Role = UserRole.Listener,
+                IsEmailVerified = true,
+                CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+            db.UserProfiles.Add(new UserProfile
+            {
+                Id = ListenerUserProfileId,
+                UserId = ListenerUserId,
+                FirstName = "Alex",
+                LastName = "Rivera",
+                DisplayName = "Alex Rivera",
+                Language = "en",
+                Gender = Gender.Male,
+                CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            });
+        }
 
-        // 2. Artist Account
-        modelBuilder.Entity<User>().HasData(new User
+        if (db.ChangeTracker.HasChanges())
         {
-            Id = ArtistUserId,
-            Email = "artist@soundwave.com",
-            PasswordHash = DefaultPasswordHash,
-            Role = UserRole.Artist,
-            IsEmailVerified = true,
-            CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
-
-        modelBuilder.Entity<UserProfile>().HasData(new UserProfile
-        {
-            Id = ArtistUserProfileId,
-            UserId = ArtistUserId,
-            FirstName = "Luna",
-            LastName = "Echo",
-            DisplayName = "Luna Echo",
-            Language = "en",
-            Gender = Gender.Female,
-            CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
-
-        // 3. Listener Account
-        modelBuilder.Entity<User>().HasData(new User
-        {
-            Id = ListenerUserId,
-            Email = "listener@soundwave.com",
-            PasswordHash = DefaultPasswordHash,
-            Role = UserRole.Listener,
-            IsEmailVerified = true,
-            CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
-
-        modelBuilder.Entity<UserProfile>().HasData(new UserProfile
-        {
-            Id = ListenerUserProfileId,
-            UserId = ListenerUserId,
-            FirstName = "Alex",
-            LastName = "Rivera",
-            DisplayName = "Alex Rivera",
-            Language = "en",
-            Gender = Gender.Male,
-            CreatedDate = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
-            IsDeleted = false
-        });
+            await db.SaveChangesAsync(ct);
+        }
     }
 }
