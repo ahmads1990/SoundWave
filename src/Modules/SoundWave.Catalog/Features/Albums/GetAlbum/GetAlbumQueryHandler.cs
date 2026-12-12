@@ -5,6 +5,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Features.Albums.GetAlbum;
 
@@ -13,6 +14,7 @@ namespace SoundWave.Catalog.Features.Albums.GetAlbum;
 /// </summary>
 internal class GetAlbumQueryHandler(
     ICatalogReadRepository<Album> albumReadRepository,
+    ICurrentUserService currentUserService,
     ILogger<GetAlbumQueryHandler> logger)
     : IRequestHandler<GetAlbumQuery, Result<CatalogError, AlbumDetailsDto>>
 {
@@ -20,8 +22,12 @@ internal class GetAlbumQueryHandler(
         GetAlbumQuery request,
         CancellationToken cancellationToken)
     {
+        var isAdmin = currentUserService.IsInRole("Admin");
+        var currentUserId = currentUserService.UserId;
+
         var album = await albumReadRepository.GetAll()
-            .Where(a => a.Id == request.AlbumId)
+            .Where(a => a.Id == request.AlbumId
+                && (a.IsPublished || isAdmin || (currentUserId.HasValue && a.AlbumArtists.Any(aa => aa.Artist.UserId == currentUserId.Value))))
             .Select(a => new AlbumDetailsDto(
                 a.Id,
                 a.Title,

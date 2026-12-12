@@ -99,7 +99,9 @@ public class DeleteTrackTests : CatalogIntegrationTestBase
         result.Data.Should().Be(track2.Id);
 
         // Verify soft delete
-        var deletedTrack = await DbContext.Tracks.FirstOrDefaultAsync(t => t.Id == track2.Id);
+        var deletedTrack = await DbContext.Tracks
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == track2.Id);
         deletedTrack.Should().NotBeNull();
         deletedTrack!.IsDeleted.Should().BeTrue();
 

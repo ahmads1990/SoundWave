@@ -17,12 +17,13 @@ public class ListAlbumsTests : CatalogIntegrationTestBase
     private readonly Mock<ILogger<GetNewReleasesQueryHandler>> _newReleasesLoggerMock = new();
     private readonly Mock<ILogger<ListAlbumsQueryHandler>> _listLoggerMock = new();
     private readonly Mock<ICachingService> _cachingServiceMock = new();
+    private readonly Mock<ICurrentUserService> _currentUserServiceMock = new();
 
     private GetNewReleasesQueryHandler BuildNewReleasesHandler()
         => new(CreateReadRepository<Album>(), _cachingServiceMock.Object, _newReleasesLoggerMock.Object);
 
     private ListAlbumsQueryHandler BuildListAlbumsHandler()
-        => new(CreateReadRepository<Album>(), _cachingServiceMock.Object, _listLoggerMock.Object);
+        => new(CreateReadRepository<Album>(), _cachingServiceMock.Object, _currentUserServiceMock.Object, _listLoggerMock.Object);
 
     private void SetupCacheMiss()
     {
@@ -145,6 +146,20 @@ public class ListAlbumsTests : CatalogIntegrationTestBase
         result.Data!.Items.Should().HaveCount(1);
         result.Data.TotalCount.Should().Be(2);
         result.Data.TotalPages.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ListAlbums_ShouldReturnOnlyPublishedAlbums_WhenNonAdminRequestsIsPublishedFalse()
+    {
+        SetupCacheMiss();
+        await SeedArtistWithAlbumsAsync();
+
+        var query = new ListAlbumsQuery { IsPublished = false, PageIndex = 0, PageSize = 20 };
+        var result = await BuildListAlbumsHandler().Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data!.Items.Should().AllSatisfy(a => a.IsPublished.Should().BeTrue());
+        result.Data.TotalCount.Should().Be(2);
     }
 
     #endregion

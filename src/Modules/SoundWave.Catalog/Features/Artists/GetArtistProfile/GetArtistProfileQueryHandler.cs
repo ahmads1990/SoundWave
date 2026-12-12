@@ -64,10 +64,10 @@ internal class GetArtistProfileQueryHandler(
             return Result<CatalogError, ArtistProfileDto>.Failure(CatalogError.ArtistNotFound, $"Artist with ID '{artistId}' was not found.");
         }
 
-        // Top 10 tracks by play count
+        // Top 10 tracks by play count (published albums only)
         var topTracks = await dbContext.TrackArtists
             .AsNoTracking()
-            .Where(ta => ta.ArtistId == artistId)
+            .Where(ta => ta.ArtistId == artistId && ta.Track.Album.IsPublished)
             .Select(ta => ta.Track)
             .OrderByDescending(t => t.PlayCount)
             .Take(10)

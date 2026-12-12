@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using SoundWave.SharedKernel.Entities;
 using SoundWave.SharedKernel.Interfaces;
@@ -40,6 +41,9 @@ public abstract class BaseModuleDbContext : DbContext
 
         // MassTransit transactional outbox tables mapped to SharedKernel schema
         modelBuilder.AddMassTransitOutboxEntities();
+
+        // Global soft-delete filter for all BaseEntity types
+        modelBuilder.ApplySoftDeleteQueryFilters();
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -63,4 +67,25 @@ public abstract class BaseModuleDbContext : DbContext
 
         return base.SaveChangesAsync(cancellationToken);
     }
+}
+
+internal static class SoftDeleteModelBuilderExtensions
+{
+    internal static void ApplySoftDeleteQueryFilters(this ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (typeof(BaseEntity).IsAssignableFrom(entityType.ClrType) && entityType.BaseType is null)
+            {
+                typeof(SoftDeleteModelBuilderExtensions)
+                    .GetMethod(nameof(SetSoftDeleteFilter), BindingFlags.NonPublic | BindingFlags.Static)!
+                    .MakeGenericMethod(entityType.ClrType)
+                    .Invoke(null, [modelBuilder]);
+            }
+        }
+    }
+
+    private static void SetSoftDeleteFilter<TEntity>(ModelBuilder modelBuilder)
+        where TEntity : BaseEntity
+        => modelBuilder.Entity<TEntity>().HasQueryFilter(e => !e.IsDeleted);
 }

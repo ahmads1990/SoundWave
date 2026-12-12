@@ -29,6 +29,9 @@ public abstract class BaseModuleReadDbContext : DbContext
 
         // Auto-discover and apply all IEntityTypeConfiguration<T> in the derived context's assembly
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
+
+        // Global soft-delete filter for all BaseEntity types
+        modelBuilder.ApplySoftDeleteQueryFilters();
     }
 
     /// <summary>

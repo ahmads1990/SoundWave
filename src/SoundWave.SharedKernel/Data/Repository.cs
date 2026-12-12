@@ -33,13 +33,13 @@ public class Repository<TEntity, TContext> : IRepository<TEntity>
     /// <inheritdoc/>
     public IQueryable<TEntity> GetAllWithDeleted()
     {
-        return _dbset;
+        return _dbset.IgnoreQueryFilters();
     }
 
     /// <inheritdoc/>
     public IQueryable<TEntity> GetAll()
     {
-        return _dbset.Where(e => !e.IsDeleted);
+        return _dbset;
     }
 
     /// <inheritdoc/>

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Features.Tracks.GetTrackStatus;
 
@@ -13,6 +14,7 @@ namespace SoundWave.Catalog.Features.Tracks.GetTrackStatus;
 /// </summary>
 internal class GetTrackStatusQueryHandler(
     CatalogReadDbContext readDbContext,
+    ICurrentUserService currentUserService,
     ILogger<GetTrackStatusQueryHandler> logger)
     : IRequestHandler<GetTrackStatusQuery, Result<CatalogError, TrackStatusResponse>>
 {
@@ -20,33 +22,38 @@ internal class GetTrackStatusQueryHandler(
         GetTrackStatusQuery request,
         CancellationToken cancellationToken)
     {
-        var response = await FetchTrackStatusAsync(request.TrackId, cancellationToken);
-        if (response is null)
+        var currentUserId = currentUserService.UserId;
+        var isAdmin = currentUserService.IsInRole("Admin");
+
+        var trackStatus = await readDbContext.Tracks
+            .Where(t => t.Id == request.TrackId)
+            .Select(t => new
+            {
+                IsOwner = currentUserId.HasValue && t.Album.AlbumArtists.Any(aa => aa.Artist.UserId == currentUserId.Value),
+                Response = new TrackStatusResponse(
+                    t.Id,
+                    t.TrackFile != null ? t.TrackFile.Status : (FileStatus?)null,
+                    t.TrackFile != null ? t.TrackFile.FailureReason : null,
+                    t.TrackFile != null ? t.TrackFile.ProcessingStartedAt : null,
+                    t.TrackFile != null ? t.TrackFile.HlsPlaylistPath : null,
+                    t.TrackFile != null ? t.TrackFile.PreviewPlaylistPath : null)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (trackStatus is null)
         {
             logger.LogWarning("Get track status rejected — track {TrackId} not found", request.TrackId);
             return Result<CatalogError, TrackStatusResponse>.Failure(CatalogError.TrackNotFound, $"Track '{request.TrackId}' not found.");
         }
 
-        return Result<CatalogError, TrackStatusResponse>.Success(response);
+        if (!isAdmin && !trackStatus.IsOwner)
+        {
+            logger.LogWarning("Get track status forbidden — UserId {UserId} does not own track {TrackId}", currentUserId, request.TrackId);
+            return Result<CatalogError, TrackStatusResponse>.Failure(
+                CatalogError.UnauthorizedTrackAccess,
+                "You do not have permission to view this track's processing status.");
+        }
+
+        return Result<CatalogError, TrackStatusResponse>.Success(trackStatus.Response);
     }
-
-    #region Private Methods
-
-    private async Task<TrackStatusResponse?> FetchTrackStatusAsync(
-        Guid trackId,
-        CancellationToken cancellationToken)
-    {
-        return await readDbContext.Tracks
-            .Where(t => t.Id == trackId && !t.IsDeleted)
-            .Select(t => new TrackStatusResponse(
-                t.Id,
-                t.TrackFile != null ? t.TrackFile.Status : (FileStatus?)null,
-                t.TrackFile != null ? t.TrackFile.FailureReason : null,
-                t.TrackFile != null ? t.TrackFile.ProcessingStartedAt : null,
-                t.TrackFile != null ? t.TrackFile.HlsPlaylistPath : null,
-                t.TrackFile != null ? t.TrackFile.PreviewPlaylistPath : null))
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    #endregion
 }

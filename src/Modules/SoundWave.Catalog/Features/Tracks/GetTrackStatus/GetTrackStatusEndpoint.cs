@@ -24,6 +24,7 @@ internal class GetTrackStatusEndpoint : IEndpoint
             .WithDescription("Retrieves the current audio file state (PendingUpload, PendingValidation, Processing, Available, Failed — null when no audio has been uploaded), error logs if any, and HLS playlist paths.")
             .Produces<SuccessResponse<TrackStatusResponse>>(StatusCodes.Status200OK)
             .Produces<FailureResponse<TrackStatusResponse>>(StatusCodes.Status401Unauthorized)
+            .Produces<FailureResponse<TrackStatusResponse>>(StatusCodes.Status403Forbidden)
             .Produces<FailureResponse<TrackStatusResponse>>(StatusCodes.Status404NotFound);
     }
 
@@ -44,6 +45,7 @@ internal class GetTrackStatusEndpoint : IEndpoint
             return result.Error switch
             {
                 CatalogError.TrackNotFound => Results.NotFound(response),
+                CatalogError.UnauthorizedTrackAccess => Results.Json(response, statusCode: StatusCodes.Status403Forbidden),
                 _ => Results.BadRequest(response)
             };
         }

@@ -5,18 +5,42 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Tracks.GetTrackStatus;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Tests.Features.Tracks;
 
 public class GetTrackStatusTests : CatalogIntegrationTestBase
 {
+    private readonly Mock<ICurrentUserService> _currentUserServiceMock = new();
     private readonly Mock<ILogger<GetTrackStatusQueryHandler>> _loggerMock = new();
 
     private GetTrackStatusQueryHandler BuildHandler()
     {
         return new GetTrackStatusQueryHandler(
             CreateReadDbContext(),
+            _currentUserServiceMock.Object,
             _loggerMock.Object);
+    }
+
+    private async Task<Track> SeedOwnedTrackAsync(Guid ownerUserId, string albumTitle, string trackTitle, TrackFile? trackFile = null)
+    {
+        var artist = new Artist { UserId = ownerUserId, StageName = $"Artist-{ownerUserId:N}", Bio = "Bio" };
+        await SeedAsync(artist);
+
+        var album = new Album { Title = albumTitle, AlbumType = AlbumType.Album };
+        await SeedAsync(album);
+        await SeedAsync(new AlbumArtist { AlbumId = album.Id, ArtistId = artist.Id, Order = 0 });
+
+        var track = new Track
+        {
+            AlbumId = album.Id,
+            Title = trackTitle,
+            DurationSeconds = 180,
+            TrackNumber = 1,
+            TrackFile = trackFile
+        };
+        await SeedAsync(track);
+        return track;
     }
 
     [Fact]
@@ -33,29 +57,19 @@ public class GetTrackStatusTests : CatalogIntegrationTestBase
     [Fact]
     public async Task Handle_ShouldReturnStatusAndMetadata_WhenTrackExistsWithTrackFile()
     {
-        var album = new Album { Title = "Status Album", AlbumType = AlbumType.Album };
-        await SeedAsync(album);
+        var ownerUserId = Guid.NewGuid();
+        _currentUserServiceMock.Setup(u => u.UserId).Returns(ownerUserId);
 
         var startedAt = DateTime.UtcNow.AddMinutes(-5);
-        var track = new Track
+        var track = await SeedOwnedTrackAsync(ownerUserId, "Status Album", "Processed Track", new TrackFile
         {
-            AlbumId = album.Id,
-            Title = "Processed Track",
-            DurationSeconds = 180,
-            TrackNumber = 1,
-            TrackFile = new TrackFile
-            {
-                Status = FileStatus.Available,
-                HlsPlaylistPath = "audio/hls/master.m3u8",
-                PreviewPlaylistPath = "audio/hls/preview.m3u8",
-                ProcessingStartedAt = startedAt
-            }
-        };
-        await SeedAsync(track);
+            Status = FileStatus.Available,
+            HlsPlaylistPath = "audio/hls/master.m3u8",
+            PreviewPlaylistPath = "audio/hls/preview.m3u8",
+            ProcessingStartedAt = startedAt
+        });
 
-        var query = new GetTrackStatusQuery(track.Id);
-
-        var result = await BuildHandler().Handle(query, CancellationToken.None);
+        var result = await BuildHandler().Handle(new GetTrackStatusQuery(track.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Data.Should().NotBeNull();
@@ -70,26 +84,16 @@ public class GetTrackStatusTests : CatalogIntegrationTestBase
     [Fact]
     public async Task Handle_ShouldReturnFailedStatusAndReason_WhenProcessingFailed()
     {
-        var album = new Album { Title = "Failed Album", AlbumType = AlbumType.Album };
-        await SeedAsync(album);
+        var ownerUserId = Guid.NewGuid();
+        _currentUserServiceMock.Setup(u => u.UserId).Returns(ownerUserId);
 
-        var track = new Track
+        var track = await SeedOwnedTrackAsync(ownerUserId, "Failed Album", "Failed Track", new TrackFile
         {
-            AlbumId = album.Id,
-            Title = "Failed Track",
-            DurationSeconds = 180,
-            TrackNumber = 1,
-            TrackFile = new TrackFile
-            {
-                Status = FileStatus.Failed,
-                FailureReason = "FFmpeg exit code 1: Invalid audio stream header"
-            }
-        };
-        await SeedAsync(track);
+            Status = FileStatus.Failed,
+            FailureReason = "FFmpeg exit code 1: Invalid audio stream header"
+        });
 
-        var query = new GetTrackStatusQuery(track.Id);
-
-        var result = await BuildHandler().Handle(query, CancellationToken.None);
+        var result = await BuildHandler().Handle(new GetTrackStatusQuery(track.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Data!.Status.Should().Be(FileStatus.Failed);
@@ -99,16 +103,35 @@ public class GetTrackStatusTests : CatalogIntegrationTestBase
     [Fact]
     public async Task Handle_ShouldReturnNullStatus_WhenNoAudioUploadedYet()
     {
-        var album = new Album { Title = "Draft Album", AlbumType = AlbumType.Album };
-        await SeedAsync(album);
+        var ownerUserId = Guid.NewGuid();
+        _currentUserServiceMock.Setup(u => u.UserId).Returns(ownerUserId);
 
-        var track = new Track { AlbumId = album.Id, Title = "No Audio Track", TrackNumber = 1 };
-        await SeedAsync(track);
+        var track = await SeedOwnedTrackAsync(ownerUserId, "Draft Album", "No Audio Track");
 
         var result = await BuildHandler().Handle(new GetTrackStatusQuery(track.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Data!.Status.Should().BeNull();
         result.Data.HlsPlaylistPath.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorizedTrackAccess_WhenCallerDoesNotOwnTrack()
+    {
+        var ownerUserId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        _currentUserServiceMock.Setup(u => u.UserId).Returns(otherUserId);
+        _currentUserServiceMock.Setup(u => u.IsInRole("Admin")).Returns(false);
+
+        var track = await SeedOwnedTrackAsync(ownerUserId, "Private Album", "Private Track", new TrackFile
+        {
+            Status = FileStatus.Failed,
+            FailureReason = "Internal FFmpeg log"
+        });
+
+        var result = await BuildHandler().Handle(new GetTrackStatusQuery(track.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(CatalogError.UnauthorizedTrackAccess);
     }
 }

@@ -202,6 +202,37 @@ public class GetArtistProfileTests : CatalogIntegrationTestBase
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task Handle_ShouldExcludeSoftDeletedAndUnpublishedAlbumTracks_FromTopTracks()
+    {
+        var artistId = Guid.NewGuid();
+        var cacheKey = Constants.Caching.GetArtistProfileKey(artistId);
+        _cachingServiceMock
+            .Setup(x => x.GetAsync(cacheKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string?)null);
+
+        var artist = new Artist { Id = artistId, UserId = Guid.NewGuid(), StageName = "Filter Artist", Bio = "Bio" };
+        var publishedAlbum = new Album { Id = Guid.NewGuid(), Title = "Pub", AlbumType = AlbumType.Album, IsPublished = true };
+        var draftAlbum = new Album { Id = Guid.NewGuid(), Title = "Draft", AlbumType = AlbumType.Album, IsPublished = false };
+
+        var visibleTrack = new Track { Id = Guid.NewGuid(), AlbumId = publishedAlbum.Id, Title = "Visible", PlayCount = 100, TrackNumber = 1 };
+        var deletedTrack = new Track { Id = Guid.NewGuid(), AlbumId = publishedAlbum.Id, Title = "Deleted", PlayCount = 999, TrackNumber = 2, IsDeleted = true };
+        var draftTrack = new Track { Id = Guid.NewGuid(), AlbumId = draftAlbum.Id, Title = "Draft Track", PlayCount = 500, TrackNumber = 1 };
+
+        await SeedAsync(artist);
+        await SeedAsync(publishedAlbum, draftAlbum);
+        await SeedAsync(visibleTrack, deletedTrack, draftTrack);
+        await SeedAsync(
+            new TrackArtist { TrackId = visibleTrack.Id, ArtistId = artistId },
+            new TrackArtist { TrackId = deletedTrack.Id, ArtistId = artistId },
+            new TrackArtist { TrackId = draftTrack.Id, ArtistId = artistId });
+
+        var result = await BuildHandler().Handle(new GetArtistProfileQuery(artistId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data!.TopTracks.Should().ContainSingle(t => t.Id == visibleTrack.Id);
+    }
+
     #endregion
 
     #region Validator Tests

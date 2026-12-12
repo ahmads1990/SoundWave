@@ -17,6 +17,7 @@ namespace SoundWave.Catalog.Features.Albums.ListAlbums;
 internal class ListAlbumsQueryHandler(
     ICatalogReadRepository<Album> albumReadRepository,
     ICachingService cachingService,
+    ICurrentUserService currentUserService,
     ILogger<ListAlbumsQueryHandler> logger)
     : IRequestHandler<ListAlbumsQuery, Result<CatalogError, PaginatedResponse<AlbumSummaryListDto>>>
 {
@@ -24,9 +25,11 @@ internal class ListAlbumsQueryHandler(
         ListAlbumsQuery request,
         CancellationToken cancellationToken)
     {
+        bool? effectiveIsPublished = currentUserService.IsInRole("Admin") ? request.IsPublished : true;
+
         var cacheKey = Constants.Caching.GetListAlbumsKey(
             request.PageIndex, request.PageSize, request.Title, request.GenreId,
-            request.ArtistId, request.IsPublished, request.AlbumType,
+            request.ArtistId, effectiveIsPublished, request.AlbumType,
             request.OrderBy, request.SortDirection);
 
         var cached = await cachingService.GetAsync(cacheKey, cancellationToken);
@@ -37,7 +40,7 @@ internal class ListAlbumsQueryHandler(
                 JsonSerializer.Deserialize<PaginatedResponse<AlbumSummaryListDto>>(cached)!);
         }
 
-        var response = await GetAlbumsAsync(request, cancellationToken);
+        var response = await GetAlbumsAsync(request, effectiveIsPublished, cancellationToken);
 
         await cachingService.AddAsync(
             cacheKey,
@@ -52,12 +55,13 @@ internal class ListAlbumsQueryHandler(
 
     private async Task<PaginatedResponse<AlbumSummaryListDto>> GetAlbumsAsync(
         ListAlbumsQuery request,
+        bool? effectiveIsPublished,
         CancellationToken cancellationToken)
     {
         logger.LogInformation("Cache miss for album list — querying database (PageIndex: {PageIndex})", request.PageIndex);
 
         var query = albumReadRepository.GetAll();
-        query = ApplyFilters(query, request);
+        query = ApplyFilters(query, request, effectiveIsPublished);
         query = ApplySorting(query, request);
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -85,7 +89,7 @@ internal class ListAlbumsQueryHandler(
         return new PaginatedResponse<AlbumSummaryListDto>(items, totalCount, request.PageIndex, request.PageSize);
     }
 
-    private static IQueryable<Album> ApplyFilters(IQueryable<Album> query, ListAlbumsQuery request)
+    private static IQueryable<Album> ApplyFilters(IQueryable<Album> query, ListAlbumsQuery request, bool? effectiveIsPublished)
     {
         if (!string.IsNullOrWhiteSpace(request.Title))
             query = query.Where(a => EF.Functions.Like(a.Title, $"%{request.Title}%"));
@@ -96,8 +100,8 @@ internal class ListAlbumsQueryHandler(
         if (request.ArtistId.HasValue)
             query = query.Where(a => a.AlbumArtists.Any(aa => aa.ArtistId == request.ArtistId.Value));
 
-        if (request.IsPublished.HasValue)
-            query = query.Where(a => a.IsPublished == request.IsPublished.Value);
+        if (effectiveIsPublished.HasValue)
+            query = query.Where(a => a.IsPublished == effectiveIsPublished.Value);
 
         if (request.AlbumType.HasValue)
             query = query.Where(a => a.AlbumType == request.AlbumType.Value);
