@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
 using SoundWave.API.Data;
+using SoundWave.API.Filters;
 using SoundWave.API.Middlewares;
 using SoundWave.Catalog;
 using SoundWave.Identity;
@@ -91,6 +92,11 @@ builder.Services.AddMediatR(cfg =>
 // ── CORS Policy for Frontend Clients ─────────────────────────────────────────
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
 
+if (allowedOrigins.Length == 0 && !builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException("AllowedOrigins must be configured in non-development environments.");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -142,7 +148,17 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<TokenBlacklistMiddleware>();
 
-app.UseHangfireDashboard();
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard();
+}
+else
+{
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = [new AdminHangfireAuthorizationFilter()]
+    });
+}
 app.AddSharedKernelRecurringJobs(builder.Configuration);
 
 // Minimal API — module endpoints under global /api group
