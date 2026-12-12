@@ -1,3 +1,4 @@
+using FluentValidation;
 using MassTransit;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,9 @@ public static class CatalogModule
         // Repository registrations
         services.AddScoped(typeof(ICatalogRepository<>), typeof(CatalogRepository<>));
         services.AddScoped(typeof(ICatalogReadRepository<>), typeof(CatalogReadRepository<>));
+
+        // Validators scanning
+        services.AddValidatorsFromAssembly(Assembly, includeInternalTypes: true);
 
         return services;
     }
