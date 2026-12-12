@@ -64,6 +64,15 @@ public interface IFileMetadataRepository
     Task UpdateAsync(FileMetadata metadata, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Atomically transitions a record from PendingUpload to PendingValidation, returning false if already claimed.
+    /// </summary>
+    Task<bool> TryTransitionToPendingValidationAsync(
+        Guid id,
+        long? actualSizeBytes,
+        string? eTag,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Permanently deletes a file metadata record matching the specified identifier from SQL storage.
     /// </summary>
     /// <param name="id">The unique file identifier.</param>

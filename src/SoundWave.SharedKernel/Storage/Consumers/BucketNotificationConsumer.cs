@@ -62,6 +62,12 @@ public class BucketNotificationConsumer : IConsumer<BucketNotification>
     /// </summary>
     private async Task HandleObjectCreatedAsync(string storageKey, BucketNotificationRecord record, ConsumeContext context, CancellationToken cancellationToken)
     {
+        if (storageKey.StartsWith("audio/hls/", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogDebug("Ignoring ObjectCreated notification for generated HLS artifact '{StorageKey}'.", storageKey);
+            return;
+        }
+
         var metadata = await _fileMetadataRepository.GetByStorageKeyAsync(storageKey, cancellationToken);
         if (metadata == null)
         {
@@ -72,11 +78,22 @@ public class BucketNotificationConsumer : IConsumer<BucketNotification>
         switch (metadata.Status)
         {
             case FileStatus.PendingUpload:
+                var claimed = await _fileMetadataRepository.TryTransitionToPendingValidationAsync(
+                    metadata.Id,
+                    record.Storage.Object.Size,
+                    record.Storage.Object.ETag,
+                    cancellationToken);
+
+                if (!claimed)
+                {
+                    _logger.LogWarning("Skipping concurrent ObjectCreated notification for FileMetadata '{FileId}' (already transitioned).", metadata.Id);
+                    return;
+                }
+
                 metadata.MarkPendingValidation(record.Storage.Object.Size, record.Storage.Object.ETag);
-                await _fileMetadataRepository.UpdateAsync(metadata, cancellationToken);
                 _logger.LogInformation("FileMetadata '{FileId}' transitioned from PendingUpload to PendingValidation for object '{StorageKey}'.", metadata.Id, storageKey);
 
-                await DispatchValidationEventAsync(metadata, context, cancellationToken);
+                await ValidationEventDispatcher.PublishAsync(metadata, context, cancellationToken);
                 break;
 
             case FileStatus.Available:
@@ -87,34 +104,6 @@ public class BucketNotificationConsumer : IConsumer<BucketNotification>
             default:
                 // Duplicate or late notification (S3 delivers at-least-once) — never bypass validation
                 _logger.LogWarning("Ignoring duplicate ObjectCreated notification for FileMetadata '{FileId}' in status '{Status}' (object '{StorageKey}').", metadata.Id, metadata.Status, storageKey);
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Publishes a type-specific validation event to trigger downstream validation consumers.
-    /// </summary>
-    private static async Task DispatchValidationEventAsync(FileMetadata metadata, ConsumeContext context, CancellationToken cancellationToken)
-    {
-        switch (metadata.Type)
-        {
-            case FileType.Track:
-                await context.Publish(new TrackReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                break;
-            case FileType.ProfilePic:
-                await context.Publish(new ProfilePicReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                break;
-            case FileType.AlbumCover:
-                await context.Publish(new AlbumCoverReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                break;
-            case FileType.ProfileBanner:
-                await context.Publish(new ProfileBannerReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                break;
-            case FileType.PlaylistCover:
-                await context.Publish(new PlaylistCoverReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                break;
-            case FileType.Video:
-                await context.Publish(new VideoReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
                 break;
         }
     }

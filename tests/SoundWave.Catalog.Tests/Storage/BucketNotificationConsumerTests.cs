@@ -53,6 +53,9 @@ public class BucketNotificationConsumerTests
         _fileMetadataRepositoryMock
             .Setup(r => r.GetByStorageKeyAsync(StorageKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(metadata);
+        _fileMetadataRepositoryMock
+            .Setup(r => r.TryTransitionToPendingValidationAsync(metadata.Id, It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         return metadata;
     }
@@ -67,10 +70,51 @@ public class BucketNotificationConsumerTests
 
         metadata.Status.Should().Be(FileStatus.PendingValidation);
         metadata.SizeBytes.Should().Be(2048);
-        _fileMetadataRepositoryMock.Verify(r => r.UpdateAsync(metadata, It.IsAny<CancellationToken>()), Times.Once);
+        _fileMetadataRepositoryMock.Verify(
+            r => r.TryTransitionToPendingValidationAsync(metadata.Id, 2048, "etag-1", It.IsAny<CancellationToken>()),
+            Times.Once);
         _contextMock.Verify(c => c.Publish(
             It.Is<TrackReadyForValidationEvent>(e => e.FileId == metadata.Id && e.StorageKey == StorageKey),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Consume_ShouldNotPublishEvent_WhenConcurrentNotificationAlreadyTransitionedMetadata()
+    {
+        SetupObjectCreatedMessage();
+        var metadata = SetupExistingMetadata(FileStatus.PendingUpload);
+        _fileMetadataRepositoryMock
+            .Setup(r => r.TryTransitionToPendingValidationAsync(metadata.Id, It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        await BuildConsumer().Consume(_contextMock.Object);
+
+        _contextMock.Verify(c => c.Publish(It.IsAny<TrackReadyForValidationEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Consume_ShouldIgnoreGeneratedHlsArtifacts_WithoutDatabaseLookup()
+    {
+        _contextMock.Setup(c => c.Message).Returns(new BucketNotification
+        {
+            Records =
+            [
+                new BucketNotificationRecord
+                {
+                    EventName = "s3:ObjectCreated:Put",
+                    Storage = new BucketNotificationEntity
+                    {
+                        Object = new BucketNotificationObject { Key = "audio/hls/track1/playlist.m3u8", Size = 256 }
+                    }
+                }
+            ]
+        });
+        _contextMock.Setup(c => c.CancellationToken).Returns(CancellationToken.None);
+
+        await BuildConsumer().Consume(_contextMock.Object);
+
+        _fileMetadataRepositoryMock.Verify(r => r.GetByStorageKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _contextMock.Verify(c => c.Publish(It.IsAny<TrackReadyForValidationEvent>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]

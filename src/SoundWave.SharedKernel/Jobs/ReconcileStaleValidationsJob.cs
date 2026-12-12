@@ -68,27 +68,7 @@ public class ReconcileStaleValidationsJob : IReconcileStaleValidationsJob
 
             try
             {
-                switch (metadata.Type)
-                {
-                    case FileType.Track:
-                        await _bus.Publish(new TrackReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                        break;
-                    case FileType.ProfilePic:
-                        await _bus.Publish(new ProfilePicReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                        break;
-                    case FileType.AlbumCover:
-                        await _bus.Publish(new AlbumCoverReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                        break;
-                    case FileType.ProfileBanner:
-                        await _bus.Publish(new ProfileBannerReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                        break;
-                    case FileType.PlaylistCover:
-                        await _bus.Publish(new PlaylistCoverReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                        break;
-                    case FileType.Video:
-                        await _bus.Publish(new VideoReadyForValidationEvent(metadata.Id, metadata.StorageKey), cancellationToken);
-                        break;
-                }
+                await ValidationEventDispatcher.PublishAsync(metadata, _bus, cancellationToken);
 
                 reconciledCount++;
                 _logger.LogInformation("Re-dispatched validation event for FileMetadata '{FileId}' (Type: {FileType}, StorageKey: '{StorageKey}').", metadata.Id, metadata.Type, metadata.StorageKey);

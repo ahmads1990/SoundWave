@@ -85,6 +85,28 @@ public class FileMetadataRepository : IFileMetadataRepository
     }
 
     /// <inheritdoc />
+    public async Task<bool> TryTransitionToPendingValidationAsync(
+        Guid id,
+        long? actualSizeBytes,
+        string? eTag,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var resolvedETag = string.IsNullOrWhiteSpace(eTag) ? null : eTag;
+
+        var updated = await _dbContext.FileMetadata
+            .Where(f => f.Id == id && !f.IsDeleted && f.Status == FileStatus.PendingUpload)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(f => f.Status, FileStatus.PendingValidation)
+                .SetProperty(f => f.UpdatedDate, now)
+                .SetProperty(f => f.SizeBytes, f => actualSizeBytes ?? f.SizeBytes)
+                .SetProperty(f => f.ETag, f => resolvedETag ?? f.ETag),
+                cancellationToken);
+
+        return updated > 0;
+    }
+
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var count = await _dbContext.FileMetadata
