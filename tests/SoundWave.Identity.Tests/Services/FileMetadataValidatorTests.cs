@@ -155,4 +155,69 @@ public class FileMetadataValidatorTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Be(SharedKernelError.InvalidFileHeader);
     }
+
+    [Fact]
+    public void Validate_ShouldSucceed_WhenStreamIsNonSeekableAndHeaderIsValid()
+    {
+        using var inner = CreatePngStream();
+        using var nonSeekable = new NonSeekableTrackingStream(inner);
+
+        var result = _validator.ValidateImage(nonSeekable, "avatar.png", knownLength: inner.Length);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data!.Format.Should().Be(SupportedMediaFormat.Png);
+        result.Data.SizeBytes.Should().Be(inner.Length);
+    }
+
+    [Fact]
+    public void Validate_ShouldReturnEmptyFile_WhenNonSeekableStreamIsEmpty()
+    {
+        using var inner = new MemoryStream();
+        using var nonSeekable = new NonSeekableTrackingStream(inner);
+
+        var result = _validator.ValidateImage(nonSeekable, "empty.png");
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(SharedKernelError.EmptyFile);
+    }
+
+    [Fact]
+    public void Validate_ShouldReadAtMost8192Bytes_WhenStreamIsLarge()
+    {
+        var largeBuffer = new byte[1024 * 1024];
+        byte[] pngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52];
+        Array.Copy(pngHeader, largeBuffer, pngHeader.Length);
+
+        using var inner = new MemoryStream(largeBuffer);
+        using var nonSeekable = new NonSeekableTrackingStream(inner);
+
+        var result = _validator.ValidateImage(nonSeekable, "large.png", knownLength: largeBuffer.Length);
+
+        result.IsSuccess.Should().BeTrue();
+        nonSeekable.TotalBytesRead.Should().BeLessThanOrEqualTo(8192);
+    }
+
+    private sealed class NonSeekableTrackingStream(Stream inner) : Stream
+    {
+        public long TotalBytesRead { get; private set; }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+        public override void Flush() => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = inner.Read(buffer, offset, count);
+            TotalBytesRead += read;
+            return read;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

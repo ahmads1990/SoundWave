@@ -25,6 +25,7 @@ public class FileMetadataValidator
 {
     private readonly IContentInspector _inspector;
 
+    private const int HeaderBufferSizeBytes = 8192;
     public const long DefaultMaxImageSizeBytes = 5 * 1024 * 1024;  // 5 MB
     public const long DefaultMaxAudioSizeBytes = 50 * 1024 * 1024; // 50 MB
 
@@ -40,9 +41,10 @@ public class FileMetadataValidator
         Stream stream,
         string fileName,
         long maxSizeBytes,
-        SupportedMediaFormat allowedFormats)
+        SupportedMediaFormat allowedFormats,
+        long? knownLength = null)
     {
-        var streamValidation = ValidateStream(stream, maxSizeBytes);
+        var streamValidation = ValidateStream(stream, maxSizeBytes, knownLength);
         if (!streamValidation.IsSuccess)
             return Result<SharedKernelError, ValidatedFileMetadata>.Failure(streamValidation.Error, streamValidation.ErrorMessage);
 
@@ -50,13 +52,14 @@ public class FileMetadataValidator
         if (!extensionValidation.IsSuccess)
             return Result<SharedKernelError, ValidatedFileMetadata>.Failure(extensionValidation.Error, extensionValidation.ErrorMessage);
 
-        var inspectionValidation = InspectBinaryContent(stream, allowedFormats);
+        var inspectionValidation = InspectBinaryContent(stream, extensionValidation.Data!, allowedFormats);
         if (!inspectionValidation.IsSuccess)
             return Result<SharedKernelError, ValidatedFileMetadata>.Failure(inspectionValidation.Error, inspectionValidation.ErrorMessage);
 
-        var (detectedMime, detectedExt, matchedFormat) = inspectionValidation.Data;
+        var (detectedMime, detectedExt, matchedFormat, bytesRead) = inspectionValidation.Data;
+        var resolvedLength = streamValidation.Data ?? bytesRead;
         return Result<SharedKernelError, ValidatedFileMetadata>.Success(
-            new ValidatedFileMetadata(detectedMime, detectedExt, stream.Length, matchedFormat));
+            new ValidatedFileMetadata(detectedMime, detectedExt, resolvedLength, matchedFormat));
     }
 
     /// <summary>
@@ -66,9 +69,10 @@ public class FileMetadataValidator
         Stream stream,
         string fileName,
         long maxSizeBytes = DefaultMaxImageSizeBytes,
-        SupportedMediaFormat allowedFormats = SupportedMediaFormat.AllImages)
+        SupportedMediaFormat allowedFormats = SupportedMediaFormat.AllImages,
+        long? knownLength = null)
     {
-        return Validate(stream, fileName, maxSizeBytes, allowedFormats);
+        return Validate(stream, fileName, maxSizeBytes, allowedFormats, knownLength);
     }
 
     /// <summary>
@@ -78,25 +82,31 @@ public class FileMetadataValidator
         Stream stream,
         string fileName,
         long maxSizeBytes = DefaultMaxAudioSizeBytes,
-        SupportedMediaFormat allowedFormats = SupportedMediaFormat.AllAudio)
+        SupportedMediaFormat allowedFormats = SupportedMediaFormat.AllAudio,
+        long? knownLength = null)
     {
-        return Validate(stream, fileName, maxSizeBytes, allowedFormats);
+        return Validate(stream, fileName, maxSizeBytes, allowedFormats, knownLength);
     }
 
     #region Private Validation Helpers
 
-    private static Result<SharedKernelError, bool> ValidateStream(Stream? stream, long maxSizeBytes)
+    private static Result<SharedKernelError, long?> ValidateStream(Stream? stream, long maxSizeBytes, long? knownLength)
     {
-        if (stream == null || stream.Length == 0)
-            return Result<SharedKernelError, bool>.Failure(SharedKernelError.EmptyFile, "The uploaded file is empty.");
+        if (stream == null || !stream.CanRead)
+            return Result<SharedKernelError, long?>.Failure(SharedKernelError.EmptyFile, "The uploaded file is empty.");
 
-        if (stream.Length > maxSizeBytes)
+        long? effectiveLength = stream.CanSeek ? stream.Length : knownLength;
+
+        if (effectiveLength.HasValue && effectiveLength.Value == 0)
+            return Result<SharedKernelError, long?>.Failure(SharedKernelError.EmptyFile, "The uploaded file is empty.");
+
+        if (effectiveLength.HasValue && effectiveLength.Value > maxSizeBytes)
         {
             var maxMb = maxSizeBytes / (1024 * 1024);
-            return Result<SharedKernelError, bool>.Failure(SharedKernelError.FileExceedsMaxSize, $"File exceeds the maximum allowed size of {maxMb} MB.");
+            return Result<SharedKernelError, long?>.Failure(SharedKernelError.FileExceedsMaxSize, $"File exceeds the maximum allowed size of {maxMb} MB.");
         }
 
-        return Result<SharedKernelError, bool>.Success(true);
+        return Result<SharedKernelError, long?>.Success(effectiveLength);
     }
 
     private static Result<SharedKernelError, string> ValidateClientExtension(string fileName, SupportedMediaFormat allowedFormats)
@@ -112,18 +122,43 @@ public class FileMetadataValidator
         return Result<SharedKernelError, string>.Success(normalizedClientExt);
     }
 
-    private Result<SharedKernelError, (string Mime, string Extension, SupportedMediaFormat Format)> InspectBinaryContent(
+    private Result<SharedKernelError, (string Mime, string Extension, SupportedMediaFormat Format, int BytesRead)> InspectBinaryContent(
         Stream stream,
+        string clientExtension,
         SupportedMediaFormat allowedFormats)
     {
+        var buffer = new byte[HeaderBufferSizeBytes];
+        var totalRead = 0;
         var originalPosition = stream.CanSeek ? stream.Position : 0;
-        if (stream.CanSeek)
-            stream.Position = 0;
 
-        var results = _inspector.Inspect(stream);
+        try
+        {
+            if (stream.CanSeek)
+                stream.Position = 0;
 
-        if (stream.CanSeek)
-            stream.Position = originalPosition;
+            while (totalRead < HeaderBufferSizeBytes)
+            {
+                var read = stream.Read(buffer, totalRead, HeaderBufferSizeBytes - totalRead);
+                if (read == 0)
+                    break;
+
+                totalRead += read;
+            }
+        }
+        finally
+        {
+            if (stream.CanSeek)
+                stream.Position = originalPosition;
+        }
+
+        if (totalRead == 0)
+        {
+            return Result<SharedKernelError, (string, string, SupportedMediaFormat, int)>.Failure(
+                SharedKernelError.EmptyFile, "The uploaded file is empty.");
+        }
+
+        using var headerStream = new MemoryStream(buffer, 0, totalRead, writable: false);
+        var results = _inspector.Inspect(headerStream);
 
         var mimeMatch = results.ByMimeType().FirstOrDefault();
         var extMatch = results.ByFileExtension().FirstOrDefault();
@@ -131,16 +166,16 @@ public class FileMetadataValidator
         if (mimeMatch == null || string.IsNullOrWhiteSpace(mimeMatch.MimeType) ||
             extMatch == null || string.IsNullOrWhiteSpace(extMatch.Extension))
         {
-            return Result<SharedKernelError, (string, string, SupportedMediaFormat)>.Failure(
+            return Result<SharedKernelError, (string, string, SupportedMediaFormat, int)>.Failure(
                 SharedKernelError.InvalidFileHeader, "File content does not match a valid binary signature for the allowed formats.");
         }
 
         var detectedMime = mimeMatch.MimeType.Trim().ToLowerInvariant();
-        var matchedFormat = ResolveFormatFromMime(detectedMime);
+        var matchedFormat = ResolveFormatFromMime(detectedMime, clientExtension, allowedFormats);
 
         if (matchedFormat == SupportedMediaFormat.None || !allowedFormats.HasFlag(matchedFormat))
         {
-            return Result<SharedKernelError, (string, string, SupportedMediaFormat)>.Failure(
+            return Result<SharedKernelError, (string, string, SupportedMediaFormat, int)>.Failure(
                 SharedKernelError.InvalidFileHeader, $"Detected MIME type '{detectedMime}' is not permitted for the allowed formats.");
         }
 
@@ -148,8 +183,8 @@ public class FileMetadataValidator
             ? extMatch.Extension.ToLowerInvariant()
             : $".{extMatch.Extension.ToLowerInvariant()}";
 
-        return Result<SharedKernelError, (string, string, SupportedMediaFormat)>.Success(
-            (detectedMime, normalizedDetectedExt, matchedFormat));
+        return Result<SharedKernelError, (string, string, SupportedMediaFormat, int)>.Success(
+            (detectedMime, normalizedDetectedExt, matchedFormat, totalRead));
     }
 
     private static bool IsExtensionAllowedForFormats(string extension, SupportedMediaFormat formats)
@@ -176,7 +211,10 @@ public class FileMetadataValidator
         return false;
     }
 
-    private static SupportedMediaFormat ResolveFormatFromMime(string mimeType) => mimeType switch
+    private static SupportedMediaFormat ResolveFormatFromMime(
+        string mimeType,
+        string clientExtension,
+        SupportedMediaFormat allowedFormats) => mimeType switch
     {
         "image/jpeg" or "image/jpg" => SupportedMediaFormat.Jpeg,
         "image/png" => SupportedMediaFormat.Png,
@@ -184,7 +222,8 @@ public class FileMetadataValidator
         "audio/mpeg" or "audio/mp3" => SupportedMediaFormat.Mp3,
         "audio/flac" or "audio/x-flac" => SupportedMediaFormat.Flac,
         "audio/wav" or "audio/x-wav" or "audio/wave" => SupportedMediaFormat.Wav,
-        "audio/aac" or "audio/x-aac" or "audio/mp4" or "audio/m4a" => SupportedMediaFormat.Aac,
+        "audio/aac" or "audio/x-aac" or "audio/mp4" or "audio/m4a" or "audio/x-m4a" => SupportedMediaFormat.Aac,
+        "video/mp4" when clientExtension == ".m4a" && allowedFormats.HasFlag(SupportedMediaFormat.Aac) => SupportedMediaFormat.Aac,
         "video/mp4" => SupportedMediaFormat.Mp4,
         "video/webm" => SupportedMediaFormat.Webm,
         _ => SupportedMediaFormat.None
