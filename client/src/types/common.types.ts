@@ -7,7 +7,7 @@ export interface ApiResponse<T> {
 
 export interface PaginatedResponse<T> {
   items: T[];
-  pageNumber: number;
+  pageIndex: number;
   pageSize: number;
   totalCount: number;
   totalPages: number;
@@ -16,9 +16,9 @@ export interface PaginatedResponse<T> {
 }
 
 export interface PaginatedRequest {
-  pageNumber?: number;
+  pageIndex?: number;
   pageSize?: number;
   searchTerm?: string;
   orderBy?: string;
-  isDescending?: boolean;
+  sortDirection?: 'asc' | 'desc';
 }

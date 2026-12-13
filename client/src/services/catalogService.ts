@@ -19,7 +19,7 @@ export const catalogService = {
     return (
       response.data.data || {
         items: [],
-        pageNumber: 1,
+        pageIndex: 0,
         pageSize: 50,
         totalCount: 0,
         totalPages: 0,

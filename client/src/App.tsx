@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthLayout } from './components/layout/AuthLayout';
+import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { MainLayout } from './components/layout/MainLayout';
 import { AuthProvider } from './contexts/AuthContext';
 import { PlayerProvider } from './contexts/PlayerContext';
@@ -38,8 +39,10 @@ export const App: React.FC = () => {
               <Route element={<MainLayout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/search" element={<SearchPage />} />
-                <Route path="/library" element={<LibraryPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/library" element={<LibraryPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                </Route>
                 <Route path="/playlist/:id" element={<PlaylistDetailPage />} />
                 <Route path="/album/:id" element={<PlaylistDetailPage />} />
                 <Route path="/artist/:id" element={<ArtistDetailPage />} />

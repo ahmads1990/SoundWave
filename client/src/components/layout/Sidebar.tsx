@@ -181,7 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
               Upload your tracks, manage releases, and check streaming analytics.
             </p>
             <Link
-              to="/apply-artist"
+              to="/profile"
               className="mt-1 text-center py-1.5 px-3 rounded-full bg-white text-black font-bold text-xs hover:scale-105 transition-transform"
             >
               Apply for Artist Account

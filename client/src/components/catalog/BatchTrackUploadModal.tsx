@@ -270,8 +270,20 @@ export const BatchTrackUploadModal: React.FC<BatchTrackUploadModalProps> = ({
         })
       );
 
-      // Step 3: Concurrently upload audio files directly to S3 via their presigned PUT URLs
-      const results = await Promise.all(targets.map((t) => uploadItem(t.item, t.uploadUrl)));
+      // Step 3: Upload audio files directly to S3 via presigned PUT URLs with bounded concurrency
+      const MAX_CONCURRENT_UPLOADS = 4;
+      const uploadQueue = [...targets];
+      const results: boolean[] = [];
+      const workers = Array.from(
+        { length: Math.min(MAX_CONCURRENT_UPLOADS, uploadQueue.length) },
+        async () => {
+          while (uploadQueue.length > 0) {
+            const target = uploadQueue.shift()!;
+            results.push(await uploadItem(target.item, target.uploadUrl));
+          }
+        }
+      );
+      await Promise.all(workers);
       failedCount += results.filter((ok) => !ok).length;
     } finally {
       setIsProcessing(false);

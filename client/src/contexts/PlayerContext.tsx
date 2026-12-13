@@ -75,22 +75,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [likedTrackIds, setLikedTrackIds] = useState<string[]>(['track-1']);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const nextTrackRef = useRef<() => void>(() => {});
 
   // Simulated playback timer for smooth progress UI in the player
   useEffect(() => {
     if (isPlaying) {
       timerRef.current = setInterval(() => {
-        setCurrentTime((prev) => {
-          if (prev >= duration) {
-            if (repeatMode === 'one') {
-              return 0;
-            } else {
-              nextTrack();
-              return 0;
-            }
-          }
-          return prev + 1;
-        });
+        setCurrentTime((prev) => prev + 1);
       }, 1000);
     } else {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -99,7 +90,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isPlaying, duration, repeatMode]);
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (!isPlaying || currentTime < duration) return;
+    if (repeatMode === 'one') {
+      setCurrentTime(0);
+    } else {
+      nextTrackRef.current();
+    }
+  }, [currentTime, duration, isPlaying, repeatMode]);
 
   const playTrack = (track: TrackDto, newQueue?: TrackDto[]) => {
     setCurrentTrack(track);
@@ -190,6 +190,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCurrentTime(0);
     }
   };
+
+  nextTrackRef.current = nextTrack;
 
   const prevTrack = () => {
     if (currentTime > 3) {

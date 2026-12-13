@@ -92,7 +92,7 @@ export const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
 
             {user.role === 'Artist' && (
               <Link
-                to="/artist-studio"
+                to="/profile"
                 className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors"
               >
                 Artist Studio
@@ -140,7 +140,7 @@ export const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
                       Account Profile
                     </Link>
                     <Link
-                      to="/settings"
+                      to="/profile"
                       onClick={() => setDropdownOpen(false)}
                       className="flex items-center gap-2.5 px-3 py-2 text-white hover:bg-white/10 rounded-sm transition-colors"
                     >
