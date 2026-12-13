@@ -1,6 +1,5 @@
 using FluentValidation;
 using SoundWave.SharedKernel.Models.Responses;
-using System.Diagnostics;
 
 namespace SoundWave.API.Middlewares;
 
@@ -26,24 +25,24 @@ public class GlobalExceptionHandlerMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogDebug("Request aborted by client on {Method} {Path}", context.Request.Method, context.Request.Path);
+        }
         catch (ValidationException ex)
         {
-            if (Debugger.IsAttached) Debugger.Break();
             await HandleValidationException(context, ex);
         }
         catch (UnauthorizedAccessException ex)
         {
-            if (Debugger.IsAttached) Debugger.Break();
             await HandleUnauthorizedException(context, ex);
         }
         catch (KeyNotFoundException ex)
         {
-            if (Debugger.IsAttached) Debugger.Break();
             await HandleNotFoundException(context, ex);
         }
         catch (Exception ex)
         {
-            if (Debugger.IsAttached) Debugger.Break();
             await HandleGenericException(context, ex);
         }
     }
@@ -51,6 +50,11 @@ public class GlobalExceptionHandlerMiddleware
     private async Task HandleValidationException(HttpContext context, ValidationException ex)
     {
         _logger.LogWarning(ex, "Validation error occurred");
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Response has already started; skipping validation error payload");
+            return;
+        }
 
         // FluentValidation provides detailed error messages
         var errors = ex.Errors
@@ -78,6 +82,11 @@ public class GlobalExceptionHandlerMiddleware
     private async Task HandleUnauthorizedException(HttpContext context, UnauthorizedAccessException ex)
     {
         _logger.LogWarning(ex, "Unauthorized access attempt");
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Response has already started; skipping unauthorized error payload");
+            return;
+        }
 
         var response = new FailureResponse<object>(ApiErrorCode.Unauthorized);
 
@@ -89,6 +98,11 @@ public class GlobalExceptionHandlerMiddleware
     private async Task HandleNotFoundException(HttpContext context, KeyNotFoundException ex)
     {
         _logger.LogWarning(ex, "Resource not found");
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Response has already started; skipping not-found error payload");
+            return;
+        }
 
         var response = new FailureResponse<object>(ApiErrorCode.ResourceNotFound);
 
@@ -100,6 +114,11 @@ public class GlobalExceptionHandlerMiddleware
     private async Task HandleGenericException(HttpContext context, Exception ex)
     {
         _logger.LogError(ex, "Unhandled exception on {Method} {Path}", context.Request.Method, context.Request.Path);
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Response has already started; skipping generic error payload");
+            return;
+        }
 
         // Hide details in production, show in development
         var message = _env.IsDevelopment()

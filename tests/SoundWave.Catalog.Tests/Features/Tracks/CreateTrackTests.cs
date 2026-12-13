@@ -28,6 +28,7 @@ public class CreateTrackTests : CatalogIntegrationTestBase
             DbContext,
             CreateRepository<Track>(),
             CreateRepository<Album>(),
+            CreateRepository<Artist>(),
             _senderMock.Object,
             _currentUserMock.Object,
             _loggerMock.Object);

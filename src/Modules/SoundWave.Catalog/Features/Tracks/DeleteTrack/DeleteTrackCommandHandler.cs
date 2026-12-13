@@ -48,6 +48,7 @@ internal class DeleteTrackCommandHandler(
             .Select(t => new
             {
                 Exists = true,
+                IsPublished = t.Album.IsPublished,
                 AlbumId = t.AlbumId,
                 IsPrimaryArtist = t.Album.AlbumArtists.Any(aa => aa.Order == 0 && aa.Artist.UserId == userId)
             })
@@ -63,6 +64,12 @@ internal class DeleteTrackCommandHandler(
         {
             logger.LogWarning("Delete track rejected — user {UserId} is not the primary artist of track {TrackId}", userId, request.TrackId);
             return Result<CatalogError, Guid>.Failure(CatalogError.UnauthorizedTrackAccess, "Only the primary artist can delete this track.");
+        }
+
+        if (trackValidation.IsPublished)
+        {
+            logger.LogWarning("Delete track rejected — album {AlbumId} is already published", trackValidation.AlbumId);
+            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumAlreadyPublished, "Cannot delete tracks from a published album.");
         }
 
         return Result<CatalogError, Guid>.Success(trackValidation.AlbumId);

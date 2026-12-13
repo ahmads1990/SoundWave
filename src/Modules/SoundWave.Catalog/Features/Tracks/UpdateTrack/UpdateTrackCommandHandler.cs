@@ -16,6 +16,7 @@ namespace SoundWave.Catalog.Features.Tracks.UpdateTrack;
 /// </summary>
 internal class UpdateTrackCommandHandler(
     ICatalogRepository<Track> trackRepository,
+    ICatalogRepository<Artist> artistRepository,
     ISender sender,
     ICurrentUserService currentUserService,
     ILogger<UpdateTrackCommandHandler> logger)
@@ -70,6 +71,12 @@ internal class UpdateTrackCommandHandler(
                 logger.LogWarning("Update track rejected — one or more genre IDs are invalid");
                 return Result<CatalogError, Guid>.Failure(CatalogError.InvalidGenreId, "One or more specified genre IDs do not exist.");
             }
+        }
+
+        if (!await artistRepository.AllFeaturedArtistsExistAsync(request.FeaturedArtistIds, cancellationToken))
+        {
+            logger.LogWarning("Update track rejected — one or more featured artists do not exist");
+            return Result<CatalogError, Guid>.Failure(CatalogError.ArtistNotFound, "One or more specified featured artists do not exist.");
         }
 
         return Result<CatalogError, Guid>.Success(request.TrackId);

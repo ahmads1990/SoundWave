@@ -143,8 +143,8 @@ else
 }
 
 app.UseAuthentication();
-app.UseAuthorization();
 app.UseMiddleware<TokenBlacklistMiddleware>();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {

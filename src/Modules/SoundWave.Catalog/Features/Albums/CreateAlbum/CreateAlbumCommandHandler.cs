@@ -62,6 +62,12 @@ internal class CreateAlbumCommandHandler(
             }
         }
 
+        if (!await artistRepository.AllFeaturedArtistsExistAsync(request.FeaturedArtistIds, cancellationToken))
+        {
+            logger.LogWarning("Create album rejected — one or more featured artists do not exist");
+            return Result<CatalogError, Guid>.Failure(CatalogError.ArtistNotFound, "One or more specified featured artists do not exist.");
+        }
+
         return Result<CatalogError, Guid>.Success(artistId.Value);
     }
 

@@ -34,6 +34,7 @@ public class CreateSingleTests : CatalogIntegrationTestBase
             DbContext,
             CreateRepository<Track>(),
             CreateRepository<Album>(),
+            CreateRepository<Artist>(),
             _senderMock.Object,
             _currentUserMock.Object,
             Mock.Of<ILogger<CreateTrackCommandHandler>>());
@@ -47,7 +48,7 @@ public class CreateSingleTests : CatalogIntegrationTestBase
         _senderMock.Setup(s => s.Send(It.IsAny<CreateTrackCommand>(), It.IsAny<CancellationToken>()))
             .Returns<IRequest<Result<CatalogError, CreateTrackResponse>>, CancellationToken>((cmd, ct) => createTrackHandler.Handle((CreateTrackCommand)cmd, ct));
 
-        return new(_senderMock.Object, _loggerMock.Object);
+        return new(DbContext, _senderMock.Object, _loggerMock.Object);
     }
 
     private void SetupUser(Guid userId)

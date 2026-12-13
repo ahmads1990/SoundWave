@@ -26,6 +26,7 @@ public class UpdateTrackTests : CatalogIntegrationTestBase
 
         return new(
             CreateRepository<Track>(),
+            CreateRepository<Artist>(),
             _senderMock.Object,
             _currentUserMock.Object,
             _loggerMock.Object);

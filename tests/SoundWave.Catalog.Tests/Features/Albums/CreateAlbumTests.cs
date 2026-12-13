@@ -104,6 +104,20 @@ public class CreateAlbumTests : CatalogIntegrationTestBase
         savedAlbum.AlbumGenres.Should().HaveCount(1);
     }
 
+    [Fact]
+    public async Task Handle_ShouldReturnArtistNotFound_WhenFeaturedArtistDoesNotExist()
+    {
+        var userId = Guid.NewGuid();
+        SetupUser(userId);
+        await SeedAsync(new Artist { UserId = userId, StageName = "Primary Artist", Bio = "Bio" });
+
+        var command = new CreateAlbumCommand("Collab Album", AlbumType.Album, null, null, null, null, [Guid.NewGuid()]);
+        var result = await BuildHandler().Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(CatalogError.ArtistNotFound);
+    }
+
     #endregion
 
     #region Validator Tests

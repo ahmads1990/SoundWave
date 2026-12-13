@@ -30,7 +30,7 @@ internal class MoveTrackToAlbumCommandHandler(
         if (!validation.IsSuccess)
             return Result<CatalogError, Guid>.Failure(validation.Error, validation.ErrorMessage);
 
-        var (sourceAlbumId, targetTrackCount) = validation.Data;
+        var sourceAlbumId = validation.Data;
 
         if (sourceAlbumId == request.TargetAlbumId)
         {
@@ -38,13 +38,13 @@ internal class MoveTrackToAlbumCommandHandler(
             return Result<CatalogError, Guid>.Success(request.TrackId);
         }
 
-        await MoveTrackAndReorderAsync(request.TrackId, sourceAlbumId, request.TargetAlbumId, targetTrackCount, cancellationToken);
+        await MoveTrackAndReorderAsync(request.TrackId, sourceAlbumId, request.TargetAlbumId, cancellationToken);
         return Result<CatalogError, Guid>.Success(request.TrackId);
     }
 
     #region Private Methods
 
-    private async Task<Result<CatalogError, (Guid SourceAlbumId, int TargetTrackCount)>> ValidateAsync(
+    private async Task<Result<CatalogError, Guid>> ValidateAsync(
         MoveTrackToAlbumCommand request,
         CancellationToken cancellationToken)
     {
@@ -56,6 +56,7 @@ internal class MoveTrackToAlbumCommandHandler(
             {
                 Exists = true,
                 SourceAlbumId = t.AlbumId,
+                SourceIsPublished = t.Album.IsPublished,
                 IsPrimaryArtist = t.Album.AlbumArtists.Any(aa => aa.Order == 0 && aa.Artist.UserId == userId)
             })
             .FirstOrDefaultAsync(cancellationToken);
@@ -63,13 +64,19 @@ internal class MoveTrackToAlbumCommandHandler(
         if (trackValidation is null)
         {
             logger.LogWarning("Move track rejected — track {TrackId} not found", request.TrackId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.TrackNotFound, $"Track '{request.TrackId}' not found.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.TrackNotFound, $"Track '{request.TrackId}' not found.");
         }
 
         if (!trackValidation.IsPrimaryArtist)
         {
             logger.LogWarning("Move track rejected — user {UserId} is not the primary artist of track {TrackId}", userId, request.TrackId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.UnauthorizedTrackAccess, "Only the primary artist can move this track.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.UnauthorizedTrackAccess, "Only the primary artist can move this track.");
+        }
+
+        if (trackValidation.SourceIsPublished)
+        {
+            logger.LogWarning("Move track rejected — source album {AlbumId} is already published", trackValidation.SourceAlbumId);
+            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumAlreadyPublished, "Cannot move tracks out of a published album.");
         }
 
         var targetAlbumValidation = await albumRepository.GetAll()
@@ -77,31 +84,36 @@ internal class MoveTrackToAlbumCommandHandler(
             .Select(a => new
             {
                 Exists = true,
-                IsPrimaryArtist = a.AlbumArtists.Any(aa => aa.Order == 0 && aa.Artist.UserId == userId),
-                CurrentTrackCount = a.TrackCount
+                IsPublished = a.IsPublished,
+                IsPrimaryArtist = a.AlbumArtists.Any(aa => aa.Order == 0 && aa.Artist.UserId == userId)
             })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (targetAlbumValidation is null)
         {
             logger.LogWarning("Move track rejected — target album {AlbumId} not found", request.TargetAlbumId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.AlbumNotFound, $"Target album '{request.TargetAlbumId}' not found.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumNotFound, $"Target album '{request.TargetAlbumId}' not found.");
         }
 
         if (!targetAlbumValidation.IsPrimaryArtist)
         {
             logger.LogWarning("Move track rejected — user {UserId} is not the primary artist of target album {AlbumId}", userId, request.TargetAlbumId);
-            return Result<CatalogError, (Guid, int)>.Failure(CatalogError.UnauthorizedAlbumAccess, "Only the primary artist of the target album can move tracks into it.");
+            return Result<CatalogError, Guid>.Failure(CatalogError.UnauthorizedAlbumAccess, "Only the primary artist of the target album can move tracks into it.");
         }
 
-        return Result<CatalogError, (Guid, int)>.Success((trackValidation.SourceAlbumId, targetAlbumValidation.CurrentTrackCount));
+        if (targetAlbumValidation.IsPublished)
+        {
+            logger.LogWarning("Move track rejected — target album {AlbumId} is already published", request.TargetAlbumId);
+            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumAlreadyPublished, "Cannot move tracks into a published album.");
+        }
+
+        return Result<CatalogError, Guid>.Success(trackValidation.SourceAlbumId);
     }
 
     private async Task MoveTrackAndReorderAsync(
         Guid trackId,
         Guid sourceAlbumId,
         Guid targetAlbumId,
-        int targetTrackCount,
         CancellationToken cancellationToken)
     {
         await using var transaction = dbContext.Database.CurrentTransaction is null

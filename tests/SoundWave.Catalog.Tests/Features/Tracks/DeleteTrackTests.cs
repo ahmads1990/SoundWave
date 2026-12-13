@@ -123,4 +123,31 @@ public class DeleteTrackTests : CatalogIntegrationTestBase
         updatedAlbum.Should().NotBeNull();
         updatedAlbum!.TrackCount.Should().Be(2);
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnAlbumAlreadyPublished_WhenAlbumIsPublished()
+    {
+        var userId = Guid.NewGuid();
+        SetupUser(userId);
+
+        var artist = new Artist { UserId = userId, StageName = "Test Artist", Bio = "Bio" };
+        await SeedAsync(artist);
+
+        var album = new Album
+        {
+            Title = "Published Album",
+            IsPublished = true,
+            TrackCount = 1,
+            AlbumArtists = [new AlbumArtist { ArtistId = artist.Id, Order = 0 }]
+        };
+        await SeedAsync(album);
+
+        var track = new Track { Title = "Track 1", AlbumId = album.Id, TrackNumber = 1 };
+        await SeedAsync(track);
+
+        var result = await BuildHandler().Handle(new DeleteTrackCommand(track.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(CatalogError.AlbumAlreadyPublished);
+    }
 }

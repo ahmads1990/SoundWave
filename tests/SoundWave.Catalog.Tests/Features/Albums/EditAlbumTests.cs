@@ -26,6 +26,7 @@ public class EditAlbumTests : CatalogIntegrationTestBase
 
         return new(
             CreateRepository<Album>(),
+            CreateRepository<Artist>(),
             _senderMock.Object,
             _currentUserMock.Object,
             _loggerMock.Object);
