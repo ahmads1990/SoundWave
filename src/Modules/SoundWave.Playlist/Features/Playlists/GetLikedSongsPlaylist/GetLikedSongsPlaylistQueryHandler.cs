@@ -85,7 +85,7 @@ internal class GetLikedSongsPlaylistQueryHandler(
             playlist.Visibility,
             playlist.IsSystem,
             playlist.TrackCount,
-            0,
+            playlist.TotalDurationSeconds,
             playlist.FollowerCount,
             false,
             true,

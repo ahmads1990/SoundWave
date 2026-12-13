@@ -73,6 +73,7 @@ public class GetPlaylistTests : PlaylistIntegrationTestBase
             Description = "Relaxing music",
             Visibility = PlaylistVisibility.Public,
             TrackCount = 1,
+            TotalDurationSeconds = 245,
             FollowerCount = 5
         };
         await SeedAsync(playlist);
@@ -95,6 +96,7 @@ public class GetPlaylistTests : PlaylistIntegrationTestBase
         result.Data.Description.Should().Be("Relaxing music");
         result.Data.IsOwner.Should().BeFalse();
         result.Data.IsLikedByCurrentUser.Should().BeFalse();
+        result.Data.TotalDurationSeconds.Should().Be(245);
         result.Data.Tracks.Should().HaveCount(1);
         result.Data.Tracks[0].TrackId.Should().Be(track.TrackId);
         result.Data.Tracks[0].Position.Should().Be(1);

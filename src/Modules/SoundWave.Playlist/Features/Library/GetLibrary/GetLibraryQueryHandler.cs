@@ -97,9 +97,12 @@ internal class GetLibraryQueryHandler(
             ))
             .ToListAsync(cancellationToken);
 
-        // 2. Fetch public playlists followed by the user
+        // 2. Fetch public playlists followed by the user (excluding self-owned playlists already in step 1)
         var liked = await readDbContext.LikedPlaylists
-            .Where(lp => lp.UserId == userId && lp.Playlist.Visibility == PlaylistVisibility.Public && !lp.Playlist.IsDeleted)
+            .Where(lp => lp.UserId == userId
+                && lp.Playlist.OwnerId != userId
+                && lp.Playlist.Visibility == PlaylistVisibility.Public
+                && !lp.Playlist.IsDeleted)
             .Select(lp => new LibraryItemDto(
                 lp.PlaylistId,
                 lp.Playlist.Title,

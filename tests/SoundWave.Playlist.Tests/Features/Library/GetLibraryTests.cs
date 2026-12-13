@@ -118,4 +118,26 @@ public class GetLibraryTests : PlaylistIntegrationTestBase
         result.Data![0].Title.Should().Be("Alpha Waves");
         result.Data[1].Title.Should().Be("Zebra Sounds");
     }
+
+    [Fact]
+    public async Task Handle_ShouldNotDuplicateOwnedPlaylist_WhenOwnerAlsoLikesIt()
+    {
+        var userId = Guid.NewGuid();
+        SetupUser(userId);
+
+        var ownedPlaylist = new Data.Entities.Playlist
+        {
+            OwnerId = userId,
+            Title = "My Public Mix",
+            Visibility = PlaylistVisibility.Public
+        };
+        await SeedAsync(ownedPlaylist);
+        await SeedAsync(new LikedPlaylist { UserId = userId, PlaylistId = ownedPlaylist.Id });
+
+        var result = await BuildHandler().Handle(new GetLibraryQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data.Should().HaveCount(1);
+        result.Data![0].Id.Should().Be(ownedPlaylist.Id);
+    }
 }

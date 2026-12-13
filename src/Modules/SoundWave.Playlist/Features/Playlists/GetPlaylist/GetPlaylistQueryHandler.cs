@@ -104,7 +104,7 @@ internal class GetPlaylistQueryHandler(
             playlist.Visibility,
             playlist.IsSystem,
             playlist.TrackCount,
-            0,
+            playlist.TotalDurationSeconds,
             playlist.FollowerCount,
             isLiked,
             isOwner,
