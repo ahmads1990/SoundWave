@@ -18,6 +18,7 @@ internal enum IdentityError
     InvalidToken,
     UserNotFound,
     EmailAlreadyVerified,
+    InvalidCountry,
     InternalError,
     FileValidationFailed,
     Forbidden,

@@ -14,6 +14,8 @@ internal static class IdentityErrorExtensions
         IdentityError.AccountTemporarilyLocked => ApiErrorCode.Forbidden,
         IdentityError.InvalidToken => ApiErrorCode.InvalidToken,
         IdentityError.UserNotFound => ApiErrorCode.ResourceNotFound,
+        IdentityError.EmailAlreadyVerified => ApiErrorCode.ValidationFailed,
+        IdentityError.InvalidCountry => ApiErrorCode.ValidationFailed,
         IdentityError.FileValidationFailed => ApiErrorCode.ValidationFailed,
         IdentityError.Forbidden => ApiErrorCode.Forbidden,
         IdentityError.InternalError => ApiErrorCode.InternalServerError,

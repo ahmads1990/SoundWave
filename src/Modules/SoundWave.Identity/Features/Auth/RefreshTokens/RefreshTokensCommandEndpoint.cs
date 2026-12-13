@@ -1,4 +1,3 @@
-using Mapster;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -43,13 +42,23 @@ internal class RefreshTokensCommandEndpoint : IEndpoint
     /// <returns>An HTTP response with the new token pair, or an error status code on failure.</returns>
     private static async Task<IResult> Handle(RefreshTokensRequest request, ISender sender, CancellationToken cancellationToken = default)
     {
-        var command = request.Adapt<RefreshTokensCommand>();
+        if (!Guid.TryParse(request.UserId, out var userId) || userId == Guid.Empty)
+        {
+            return Results.BadRequest(new FailureResponse<UserTokensDto>(ApiErrorCode.ValidationFailed, "User ID must be a valid GUID."));
+        }
+
+        var command = new RefreshTokensCommand(userId, request.RefreshToken);
         var result = await sender.Send(command, cancellationToken);
 
         if (!result.IsSuccess)
         {
             var response = new FailureResponse<UserTokensDto>(result.Error.ToApiErrorCode(), result.Data!, result.ErrorMessage);
-            return Results.BadRequest(response);
+            return result.Error switch
+            {
+                IdentityError.InvalidToken or IdentityError.InvalidCredentials or IdentityError.AccountLocked
+                    => Results.Json(response, statusCode: StatusCodes.Status401Unauthorized),
+                _ => Results.BadRequest(response)
+            };
         }
 
         return Results.Ok(new SuccessResponse<UserTokensDto>(result.Data!));

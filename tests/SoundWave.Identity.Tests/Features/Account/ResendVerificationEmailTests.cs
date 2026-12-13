@@ -32,20 +32,19 @@ public class ResendVerificationEmailTests : IdentityIntegrationTestBase
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnUserNotFound_WhenEmailDoesNotExist()
+    public async Task Handle_ShouldReturnGenericSuccess_WhenEmailDoesNotExist()
     {
         var handler = BuildHandler();
         var command = new ResendVerificationEmailCommand("nonexistent@example.com");
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Should().Be(IdentityError.UserNotFound);
+        result.IsSuccess.Should().BeTrue();
         _publisherMock.Verify(p => p.Publish(It.IsAny<VerificationEmailRequestedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnEmailAlreadyVerified_WhenUserIsAlreadyVerified()
+    public async Task Handle_ShouldReturnGenericSuccess_WhenUserIsAlreadyVerified()
     {
         var userId = Guid.CreateVersion7();
         await SeedAsync(new User
@@ -62,8 +61,7 @@ public class ResendVerificationEmailTests : IdentityIntegrationTestBase
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Should().Be(IdentityError.EmailAlreadyVerified);
+        result.IsSuccess.Should().BeTrue();
         _publisherMock.Verify(p => p.Publish(It.IsAny<VerificationEmailRequestedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -115,5 +113,19 @@ public class ResendVerificationEmailTests : IdentityIntegrationTestBase
                     n.Otp == "123456"),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipSending_WhenCooldownActive()
+    {
+        var cooldownKey = Constants.Caching.GetOtpEmailCooldownKey("verify", "unverified@example.com");
+        _cachingServiceMock.Setup(c => c.GetAsync(cooldownKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("1");
+
+        var result = await BuildHandler().Handle(new ResendVerificationEmailCommand("unverified@example.com"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _otpServiceMock.Verify(t => t.GenerateOtp(It.IsAny<int>()), Times.Never);
+        _publisherMock.Verify(p => p.Publish(It.IsAny<VerificationEmailRequestedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

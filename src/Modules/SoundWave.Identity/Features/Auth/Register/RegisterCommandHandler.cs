@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Identity.Common;
 using SoundWave.Identity.Contracts.IntegrationEvents;
+using SoundWave.Identity.Data;
 using SoundWave.Identity.Data.Entites;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.Identity.Events.Notifications.UserRegistered;
@@ -17,6 +18,7 @@ namespace SoundWave.Identity.Features.Auth.Register;
 /// <summary>
 /// Handles the registration of a new user within the identity module.
 /// </summary>
+/// <param name="dbContext">The identity database context.</param>
 /// <param name="userRepository">The user repository.</param>
 /// <param name="userProfileRepository">The user profile repository.</param>
 /// <param name="cachingService">The caching service for storing verification OTPs.</param>
@@ -25,6 +27,7 @@ namespace SoundWave.Identity.Features.Auth.Register;
 /// <param name="publishEndpoint">The MassTransit publish endpoint for broadcasting integration events.</param>
 /// <param name="logger">The logger.</param>
 internal class RegisterCommandHandler(
+    IdentityDbContext dbContext,
     IIdentityRepository<User> userRepository,
     IIdentityRepository<UserProfile> userProfileRepository,
     ICachingService cachingService,
@@ -71,6 +74,14 @@ internal class RegisterCommandHandler(
             logger.LogWarning("Registration rejected — email {Email} already exists", request.Email);
             return Result<IdentityError, Guid>.Failure(IdentityError.EmailAlreadyExists);
         }
+
+        var countryExists = await dbContext.Countries.AnyAsync(c => c.Id == request.CountryId, cancellationToken);
+        if (!countryExists)
+        {
+            logger.LogWarning("Registration rejected — invalid country ID {CountryId}", request.CountryId);
+            return Result<IdentityError, Guid>.Failure(IdentityError.InvalidCountry, "The specified country does not exist.");
+        }
+
         return Result<IdentityError, Guid>.Success(Guid.Empty);
     }
 
@@ -104,6 +115,7 @@ internal class RegisterCommandHandler(
     /// </summary>
     /// <param name="user">The User entity to add.</param>
     /// <param name="profile">The UserProfile entity to add.</param>
+    /// <param name="displayName">The user's display name for integration events.</param>
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
     /// <returns>A task representing the asynchronous save operation.</returns>
     private async Task SaveUserWithProfile(

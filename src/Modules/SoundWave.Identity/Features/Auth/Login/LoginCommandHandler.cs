@@ -46,6 +46,12 @@ internal class LoginCommandHandler(
 
         await ClearFailedLoginAttemptsAsync(userInfo.Id, true, cancellationToken);
 
+        if (!userInfo.IsEmailVerified)
+        {
+            logger.LogWarning("Authentication blocked for email: {Email} — email is not verified.", command.Email);
+            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.EmailNotVerified, new UserTokensDto { UserId = userInfo.Id });
+        }
+
         return await GenerateAuthTokensAsync(userInfo, cancellationToken);
     }
 
@@ -63,12 +69,6 @@ internal class LoginCommandHandler(
         {
             logger.LogWarning("Authentication blocked for locked account: {Email}", command.Email);
             return Result<IdentityError, UserTokensDto>.Failure(IdentityError.AccountLocked);
-        }
-
-        if (!userInfo.IsEmailVerified)
-        {
-            logger.LogWarning("Authentication blocked for email: {Email} — email is not verified.", command.Email);
-            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.EmailNotVerified, new UserTokensDto { UserId = userInfo.Id });
         }
 
         return Result<IdentityError, UserTokensDto>.Success(default!);

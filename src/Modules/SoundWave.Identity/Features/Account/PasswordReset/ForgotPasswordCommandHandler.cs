@@ -24,14 +24,27 @@ internal class ForgotPasswordCommandHandler(
 {
     public async Task<Result<IdentityError, bool>> Handle(ForgotPasswordCommand command, CancellationToken cancellationToken)
     {
-        var validation = await Validate(command, cancellationToken);
-        if (!validation.IsSuccess)
+        var cooldownKey = Constants.Caching.GetOtpEmailCooldownKey("forgot", command.Email);
+        var activeCooldown = await cachingService.GetAsync(cooldownKey, cancellationToken);
+        if (!string.IsNullOrEmpty(activeCooldown))
         {
-            return validation;
+            logger.LogInformation("Password reset request throttled by cooldown for {Email}", command.Email);
+            return Result<IdentityError, bool>.Success(true);
         }
 
-        var user = await GetUserByEmailAsync(command.Email, cancellationToken);
+        var user = await userRepository.GetAll().FirstOrDefaultAsync(u => u.Email == command.Email, cancellationToken);
+        if (user is null)
+        {
+            logger.LogWarning("Password reset requested for non-existent email: {Email}", command.Email);
+            return Result<IdentityError, bool>.Success(true);
+        }
+
         var otp = await GenerateAndCacheOtpAsync(user.Id, cancellationToken);
+        await cachingService.AddAsync(
+            cooldownKey,
+            "1",
+            TimeSpan.FromSeconds(Constants.OTP_EMAIL_COOLDOWN_SECONDS),
+            cancellationToken);
 
         await publisher.Publish(new PasswordResetRequestedNotification(user.Id, user.Email, otp), cancellationToken);
 
@@ -41,23 +54,6 @@ internal class ForgotPasswordCommandHandler(
     }
 
     #region Private Methods
-
-    private async Task<Result<IdentityError, bool>> Validate(ForgotPasswordCommand command, CancellationToken cancellationToken)
-    {
-        var userExists = await userRepository.GetAll().AnyAsync(u => u.Email == command.Email, cancellationToken);
-        if (!userExists)
-        {
-            logger.LogWarning("Password reset requested for non-existent email: {Email}", command.Email);
-            return Result<IdentityError, bool>.Failure(IdentityError.UserNotFound);
-        }
-
-        return Result<IdentityError, bool>.Success(true);
-    }
-
-    private Task<User> GetUserByEmailAsync(string email, CancellationToken cancellationToken)
-    {
-        return userRepository.GetAll().FirstAsync(u => u.Email == email, cancellationToken);
-    }
 
     private async Task<string> GenerateAndCacheOtpAsync(Guid userId, CancellationToken cancellationToken)
     {

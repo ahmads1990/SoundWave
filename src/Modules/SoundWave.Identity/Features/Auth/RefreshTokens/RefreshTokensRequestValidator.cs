@@ -14,7 +14,9 @@ internal class RefreshTokensRequestValidator : AbstractValidator<RefreshTokensRe
     public RefreshTokensRequestValidator()
     {
         RuleFor(x => x.UserId)
-            .NotEmpty().WithMessage("User ID is required.");
+            .NotEmpty().WithMessage("User ID is required.")
+            .Must(id => Guid.TryParse(id, out var parsed) && parsed != Guid.Empty)
+            .WithMessage("User ID must be a valid GUID.");
 
         RuleFor(x => x.RefreshToken)
             .NotEmpty().WithMessage("Refresh token is required.");

@@ -25,11 +25,9 @@ internal class RefreshTokensCommandHandler(
     /// </summary>
     public async Task<Result<IdentityError, UserTokensDto>> Handle(RefreshTokensCommand command, CancellationToken cancellationToken)
     {
-        var storedRefreshToken = await GetValidRefreshTokenAsync(command.UserId, cancellationToken);
-
-        var validation = Validate(command, storedRefreshToken);
-        if (!validation.IsSuccess)
-            return validation;
+        var storedRefreshToken = await GetValidRefreshTokenAsync(command.UserId, command.RefreshToken, cancellationToken);
+        if (storedRefreshToken is null)
+            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidToken, "Invalid or expired refresh token.");
 
         var userInfo = await GetUserLoginInfoAsync(command.UserId, cancellationToken);
 
@@ -52,27 +50,14 @@ internal class RefreshTokensCommandHandler(
 
     #region Private Methods
 
-    private Result<IdentityError, UserTokensDto> Validate(RefreshTokensCommand command, Data.Entites.RefreshToken? storedRefreshToken)
+    private async Task<Data.Entites.RefreshToken?> GetValidRefreshTokenAsync(Guid userId, string rawRefreshToken, CancellationToken cancellationToken)
     {
-        if (storedRefreshToken is null)
-            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidToken, "Refresh token not found or revoked.");
-
-        if (storedRefreshToken.ExpiresAt < DateTime.UtcNow)
-            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidToken, "Refresh token expired.");
-
-        bool isValid = tokenService.VerifyToken(command.RefreshToken, storedRefreshToken.TokenHash);
-        if (!isValid)
-            return Result<IdentityError, UserTokensDto>.Failure(IdentityError.InvalidToken, "Invalid refresh token.");
-
-        return Result<IdentityError, UserTokensDto>.Success(default!);
-    }
-
-    private Task<Data.Entites.RefreshToken?> GetValidRefreshTokenAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        return refreshTokenRepo.GetAll()
+        var activeTokens = await refreshTokenRepo.GetAll()
             .Where(r => r.UserId == userId && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)
             .OrderByDescending(r => r.CreatedDate)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
+
+        return activeTokens.FirstOrDefault(t => tokenService.VerifyToken(rawRefreshToken, t.TokenHash));
     }
 
     private Task<UserLoginInfoDto?> GetUserLoginInfoAsync(Guid userId, CancellationToken cancellationToken)

@@ -33,35 +33,35 @@ internal class ResendVerificationEmailCommandHandler(
     /// </summary>
     public async Task<Result<IdentityError, bool>> Handle(ResendVerificationEmailCommand command, CancellationToken cancellationToken = default)
     {
+        var cooldownKey = Constants.Caching.GetOtpEmailCooldownKey("verify", command.Email);
+        var activeCooldown = await cachingService.GetAsync(cooldownKey, cancellationToken);
+        if (!string.IsNullOrEmpty(activeCooldown))
+        {
+            logger.LogInformation("Resend verification email throttled by cooldown for {Email}", command.Email);
+            return Result<IdentityError, bool>.Success(true);
+        }
+
         var userInfo = await GetUserVerificationInfoAsync(command.Email, cancellationToken);
 
-        var validation = await Validate(command, userInfo);
-        if (!validation.IsSuccess)
-            return validation.ToFailure<bool>();
+        if (userInfo == null || userInfo.IsEmailVerified)
+        {
+            logger.LogInformation("Resend verification email skipped for {Email} (missing or already verified)", command.Email);
+            return Result<IdentityError, bool>.Success(true);
+        }
 
-        var otp = await GenerateOTP(userInfo!.Id, cancellationToken);
+        var otp = await GenerateOTP(userInfo.Id, cancellationToken);
+        await cachingService.AddAsync(
+            cooldownKey,
+            "1",
+            TimeSpan.FromSeconds(Constants.OTP_EMAIL_COOLDOWN_SECONDS),
+            cancellationToken);
+
         await PublishNotificationAsync(userInfo, otp, cancellationToken);
 
         return Result<IdentityError, bool>.Success(true);
     }
 
     #region Private Methods
-
-    private async Task<Result<IdentityError, UserVerificationInfoDto>> Validate(ResendVerificationEmailCommand command, UserVerificationInfoDto? userInfo)
-    {
-        if (userInfo == null)
-        {
-            logger.LogWarning("Resend verification email failed: user not found for {Email}", command.Email);
-            return Result<IdentityError, UserVerificationInfoDto>.Failure(IdentityError.UserNotFound, "User not found.");
-        }
-
-        if (userInfo.IsEmailVerified)
-        {
-            logger.LogInformation("Resend verification email requested for {Email} but already verified", command.Email);
-            return Result<IdentityError, UserVerificationInfoDto>.Failure(IdentityError.EmailAlreadyVerified, "Email is already verified.");
-        }
-        return Result<IdentityError, UserVerificationInfoDto>.Success(userInfo);
-    }
 
     private Task<UserVerificationInfoDto?> GetUserVerificationInfoAsync(string email, CancellationToken cancellationToken)
     {

@@ -99,6 +99,31 @@ public class LoginTests : IdentityIntegrationTestBase
         result.Data!.UserId.Should().Be(userId);
     }
 
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidCredentials_WithoutLeakingUserId_WhenPasswordIsWrongAndEmailUnverified()
+    {
+        var userId = Guid.CreateVersion7();
+        await SeedAsync(new User
+        {
+            Id = userId,
+            Email = "unverified2@example.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("CorrectPassword123!"),
+            IsEmailVerified = false,
+            Role = UserRole.Listener
+        });
+
+        _cachingServiceMock
+            .Setup(c => c.IncrementAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        var handler = BuildHandler();
+        var result = await handler.Handle(new LoginCommand("unverified2@example.com", "WrongPassword!"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(IdentityError.InvalidCredentials);
+        result.Data.Should().BeNull();
+    }
+
 
     [Fact]
     public async Task Handle_ShouldReturnTokens_WhenCredentialsAreValid()

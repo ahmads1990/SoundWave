@@ -32,18 +32,18 @@ public class ForgotPasswordTests : IdentityIntegrationTestBase
     }
 
     [Fact]
-    public async Task ForgotPassword_WhenEmailDoesNotExist_ShouldReturnFailureAndNotGenerateOtp()
+    public async Task ForgotPassword_WhenEmailDoesNotExist_ShouldReturnSuccessWithoutGeneratingOtp()
     {
         var handler = BuildHandler();
         var command = new ForgotPasswordCommand("nonexistent@example.com");
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Should().Be(IdentityError.UserNotFound);
+        result.IsSuccess.Should().BeTrue();
 
         _otpServiceMock.Verify(x => x.GenerateOtp(It.IsAny<int>()), Times.Never);
         _cachingServiceMock.Verify(x => x.AddAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _publisherMock.Verify(x => x.Publish(It.IsAny<PasswordResetRequestedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -80,5 +80,19 @@ public class ForgotPasswordTests : IdentityIntegrationTestBase
         _publisherMock.Verify(x => x.Publish(
             It.Is<PasswordResetRequestedNotification>(n => n.Email == "user@example.com" && n.Otp == "123456"),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipSending_WhenCooldownActive()
+    {
+        var cooldownKey = Constants.Caching.GetOtpEmailCooldownKey("forgot", "user@example.com");
+        _cachingServiceMock.Setup(c => c.GetAsync(cooldownKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("1");
+
+        var result = await BuildHandler().Handle(new ForgotPasswordCommand("user@example.com"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _otpServiceMock.Verify(x => x.GenerateOtp(It.IsAny<int>()), Times.Never);
+        _publisherMock.Verify(x => x.Publish(It.IsAny<PasswordResetRequestedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

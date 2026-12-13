@@ -23,6 +23,8 @@ internal class Constants
 
     internal const int MAX_OTP_ATTEMPTS = 5;
 
+    internal const int OTP_EMAIL_COOLDOWN_SECONDS = 60;
+
     internal const int SOFT_LOCKOUT_DURATION_MINUTES = 60;
 
     internal const int HARD_LOCKOUT_DURATION_YEARS = 100;
@@ -41,6 +43,7 @@ internal class Constants
 
         private const string UserPasswordResetPrefix = "userPasswordReset:";
         private const string UserPasswordResetAttemptsPrefix = "userPasswordResetAttempts:";
+        private const string OtpEmailCooldownPrefix = "otpCooldown:";
         internal const int UserPasswordResetTtlMinutes = 15;
 
         internal static string GetUserEmailVerificationKey(Guid userId) => $"{UserEmailVerificationPrefix}{userId}";
@@ -49,6 +52,7 @@ internal class Constants
         internal static string GetUserHardFailedLoginKey(Guid userId) => $"{UserHardFailedLoginPrefix}{userId}";
         internal static string GetUserPasswordResetKey(Guid userId) => $"{UserPasswordResetPrefix}{userId}";
         internal static string GetUserPasswordResetAttemptsKey(Guid userId) => $"{UserPasswordResetAttemptsPrefix}{userId}";
+        internal static string GetOtpEmailCooldownKey(string purpose, string email) => $"{OtpEmailCooldownPrefix}{purpose}:{email.Trim().ToLowerInvariant()}";
     }
 
     internal static class Email

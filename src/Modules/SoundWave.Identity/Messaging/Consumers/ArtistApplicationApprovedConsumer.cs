@@ -64,6 +64,12 @@ internal sealed class ArtistApplicationApprovedConsumer(
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
     private async Task UpgradeUserRoleToArtistAsync(User user, CancellationToken cancellationToken)
     {
+        if (user.Role == UserRole.Admin || user.Role == UserRole.Artist)
+        {
+            logger.LogInformation("Skipping role upgrade for user {UserId} with existing role {Role}", user.Id, user.Role);
+            return;
+        }
+
         user.Role = UserRole.Artist;
         await db.SaveChangesAsync(cancellationToken);
 

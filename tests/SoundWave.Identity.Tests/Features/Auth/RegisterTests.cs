@@ -35,6 +35,7 @@ public class RegisterTests : IdentityIntegrationTestBase
         var userRepository = new IdentityRepository<User>(DbContext);
         var userProfileRepository = new IdentityRepository<UserProfile>(DbContext);
         return new RegisterCommandHandler(
+            DbContext,
             userRepository,
             userProfileRepository,
             _cachingServiceMock.Object,
@@ -164,5 +165,24 @@ public class RegisterTests : IdentityIntegrationTestBase
         var request = new RegisterRequest("test@example.com", "ValidPass123!", "John", "Doe", "johndoe", new DateOnly(1990, 1, 1), Common.Gender.Male, 1);
         var result = _validator.Validate(request);
         result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidCountry_WhenCountryDoesNotExist()
+    {
+        var command = new RegisterCommand(
+            Email: "newuser@example.com",
+            Password: "SecurePassword123!",
+            FirstName: "John",
+            LastName: "Doe",
+            DisplayName: "johndoe",
+            DateOfBirth: new DateOnly(1990, 1, 1),
+            Gender: Common.Gender.Male,
+            CountryId: 999999);
+
+        var result = await BuildHandler().Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be(IdentityError.InvalidCountry);
     }
 }

@@ -82,4 +82,50 @@ public class RefreshTokensTests : IdentityIntegrationTestBase
         result.Data!.JwtToken.Should().Be("new_jwt");
         result.Data!.RefreshToken.Should().Be("new_refresh_token");
     }
+
+    [Fact]
+    public async Task Handle_ShouldRefreshOlderDeviceToken_WhenMultipleActiveTokensExist()
+    {
+        var userId = Guid.CreateVersion7();
+        var olderTokenId = Guid.CreateVersion7();
+        var newerTokenId = Guid.CreateVersion7();
+
+        await SeedAsync(new User
+        {
+            Id = userId,
+            Email = "multidevice@example.com",
+            PasswordHash = "hash",
+            IsEmailVerified = true,
+            Role = UserRole.Listener
+        });
+
+        await SeedAsync(
+            new RefreshToken
+            {
+                Id = olderTokenId,
+                UserId = userId,
+                TokenHash = "older_hash",
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+                CreatedDate = DateTime.UtcNow.AddHours(-2)
+            },
+            new RefreshToken
+            {
+                Id = newerTokenId,
+                UserId = userId,
+                TokenHash = "newer_hash",
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+                CreatedDate = DateTime.UtcNow
+            });
+
+        _tokenServiceMock.Setup(t => t.VerifyToken("device1_token", "newer_hash")).Returns(false);
+        _tokenServiceMock.Setup(t => t.VerifyToken("device1_token", "older_hash")).Returns(true);
+        _tokenServiceMock
+            .Setup(t => t.GenerateUserTokensAsync(It.IsAny<UserLoginInfoDto>(), olderTokenId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserTokensDto { JwtToken = "device1_jwt", RefreshToken = "device1_new_refresh" });
+
+        var result = await BuildHandler().Handle(new RefreshTokensCommand(userId, "device1_token"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data!.JwtToken.Should().Be("device1_jwt");
+    }
 }
