@@ -56,39 +56,6 @@ internal sealed class TokenService : ITokenService
         => BCrypt.Net.BCrypt.Verify(rawToken, storedHash);
 
     /// <inheritdoc />
-    public ClaimsPrincipal? ReadExpiredToken(string accessToken)
-    {
-        var validationParameters = new TokenValidationParameters
-        {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtConfig.Key)),
-            ValidateIssuer = true,
-            ValidIssuer = _jwtConfig.Issuer,
-            ValidateAudience = true,
-            ValidAudience = _jwtConfig.Audience,
-            // Critical: allow expired tokens in the refresh flow
-            ValidateLifetime = false
-        };
-
-        try
-        {
-            var principal = new JwtSecurityTokenHandler()
-                .ValidateToken(accessToken, validationParameters, out var validatedToken);
-
-            // Reject tokens that aren't actually JWTs (structurally wrong)
-            if (validatedToken is not JwtSecurityToken jwt ||
-                !jwt.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.OrdinalIgnoreCase))
-                return null;
-
-            return principal;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<bool> RevokeActiveRefreshToken(Guid userId, CancellationToken cancellationToken = default)
     {
         var activeTokens = await _refreshTokenRepo

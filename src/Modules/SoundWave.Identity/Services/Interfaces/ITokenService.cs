@@ -1,5 +1,4 @@
 using SoundWave.Identity.Dtos;
-using System.Security.Claims;
 
 namespace SoundWave.Identity.Services;
 
@@ -24,15 +23,6 @@ internal interface ITokenService
     /// <param name="storedHash">The stored BCrypt hash to verify against.</param>
     /// <returns>True if the token is valid; otherwise, false.</returns>
     bool VerifyToken(string rawToken, string storedHash);
-
-    /// <summary>
-    /// Reads claims from an expired JWT without throwing.
-    /// Used in the refresh token flow to identify the user from an expired access token.
-    /// Returns null if the token is structurally invalid (not just expired).
-    /// </summary>
-    /// <param name="accessToken">The expired JWT access token.</param>
-    /// <returns>A ClaimsPrincipal containing user claims if valid; otherwise, null.</returns>
-    ClaimsPrincipal? ReadExpiredToken(string accessToken);
 
     /// <summary>
     /// Revokes an active refresh token for a user.

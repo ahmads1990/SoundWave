@@ -83,7 +83,6 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(CatalogModule.Assembly);
     cfg.RegisterServicesFromAssembly(PlaylistModule.Assembly);
     cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));      // First: wraps full pipeline
-    // cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));   // Disabled: business validation moved to handlers
 });
 
 

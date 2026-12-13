@@ -19,12 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Modules\SoundWave.Analytics\SoundWave.Analytics.csproj" />
     <ProjectReference Include="..\Modules\SoundWave.Catalog\SoundWave.Catalog.csproj" />
     <ProjectReference Include="..\Modules\SoundWave.Identity\SoundWave.Identity.csproj" />
     <ProjectReference Include="..\Modules\SoundWave.Playlist\SoundWave.Playlist.csproj" />
-    <ProjectReference Include="..\Modules\SoundWave.Social\SoundWave.Social.csproj" />
-    <ProjectReference Include="..\Modules\SoundWave.Streaming\SoundWave.Streaming.csproj" />
     <ProjectReference Include="..\SoundWave.SharedKernel\SoundWave.SharedKernel.csproj" />
   </ItemGroup>
 

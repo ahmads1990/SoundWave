@@ -101,34 +101,4 @@ public class TokenServiceTests
 
         svc.VerifyToken("wrong-token", hash).Should().BeFalse();
     }
-
-    [Fact]
-    public async Task ReadExpiredToken_ExpiredToken_ReturnsPrincipal()
-    {
-        var expiredConfig = new JwtConfig
-        {
-            Key = TestConfig.Key,
-            Issuer = TestConfig.Issuer,
-            Audience = TestConfig.Audience,
-            DurationInHours = -1, // already expired
-            RefreshTokenLifeInDays = 7
-        };
-
-        var svc = new TokenService(Options.Create(expiredConfig), new Mock<IIdentityRepository<RefreshToken>>().Object, new Mock<ICachingService>().Object, new Mock<ILogger<TokenService>>().Object);
-        var user = BuildUser();
-        var tokens = await svc.GenerateUserTokensAsync(user, null, CancellationToken.None);
-        var principal = svc.ReadExpiredToken(tokens.JwtToken);
-
-        principal.Should().NotBeNull();
-        principal!.FindFirst(ClaimTypes.NameIdentifier)!.Value
-            .Should().Be(user.Id.ToString());
-    }
-
-    [Fact]
-    public void ReadExpiredToken_GarbageToken_ReturnsNull()
-    {
-        var svc = BuildService();
-        var principal = svc.ReadExpiredToken("this.is.garbage");
-        principal.Should().BeNull();
-    }
 }
