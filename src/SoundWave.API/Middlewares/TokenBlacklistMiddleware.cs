@@ -1,7 +1,7 @@
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models.Responses;
 using System.IdentityModel.Tokens.Jwt;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.API.Middlewares;
 

@@ -7,7 +7,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.SharedKernel.Data;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Messaging;
 

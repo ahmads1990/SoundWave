@@ -5,8 +5,9 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Albums.UploadAlbumCover;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
 using SoundWave.SharedKernel.Storage.Services;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Features.Albums;
 

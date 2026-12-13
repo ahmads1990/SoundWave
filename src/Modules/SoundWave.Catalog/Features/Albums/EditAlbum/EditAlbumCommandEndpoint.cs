@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Routing;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Extensions;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Filters;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Filters;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Features.Albums.EditAlbum;
 

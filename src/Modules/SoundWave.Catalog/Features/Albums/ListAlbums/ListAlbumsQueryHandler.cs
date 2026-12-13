@@ -5,9 +5,10 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models.Responses;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Features.Albums.ListAlbums;
 

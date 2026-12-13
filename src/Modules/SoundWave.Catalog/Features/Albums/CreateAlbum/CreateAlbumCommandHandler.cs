@@ -6,7 +6,7 @@ using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Features.Genres.ValidateGenresExist;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Features.Albums.CreateAlbum;
 

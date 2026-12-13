@@ -2,8 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using SoundWave.Catalog;
 using SoundWave.Playlist;
 using SoundWave.SharedKernel.Data;
-using SoundWave.SharedKernel.Entities;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Storage;
 
 namespace SoundWave.API.Data;
 

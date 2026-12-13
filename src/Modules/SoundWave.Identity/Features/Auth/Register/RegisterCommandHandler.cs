@@ -6,12 +6,12 @@ using Microsoft.Extensions.Logging;
 using SoundWave.Identity.Common;
 using SoundWave.Identity.Contracts.IntegrationEvents;
 using SoundWave.Identity.Data;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.Identity.Events.Notifications.UserRegistered;
 using SoundWave.Identity.Services;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Identity.Features.Auth.Register;
 

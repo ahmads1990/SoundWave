@@ -13,6 +13,7 @@ using SoundWave.Identity.Services;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
 using System.Reflection;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Identity;
 

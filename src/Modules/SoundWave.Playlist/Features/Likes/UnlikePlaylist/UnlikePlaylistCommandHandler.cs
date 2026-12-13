@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Data;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Features.Likes.UnlikePlaylist;
 

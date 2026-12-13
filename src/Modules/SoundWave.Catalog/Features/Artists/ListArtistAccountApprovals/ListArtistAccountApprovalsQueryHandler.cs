@@ -6,7 +6,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Features.Artists.ListArtistAccountApprovals;
 

@@ -5,7 +5,7 @@ using Moq;
 using SoundWave.Playlist.Data.Entities;
 using SoundWave.Playlist.Features.Likes.LikeAlbum;
 using SoundWave.Playlist.Features.Likes.UnlikeAlbum;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests.Features.Likes;
 

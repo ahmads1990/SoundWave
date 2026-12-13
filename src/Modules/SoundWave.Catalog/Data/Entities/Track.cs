@@ -1,5 +1,4 @@
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Entities;
 
 namespace SoundWave.Catalog.Data.Entities;
 

@@ -1,6 +1,5 @@
 using FluentValidation;
 using SoundWave.SharedKernel.Storage;
-using SoundWave.SharedKernel.Validation;
 
 namespace SoundWave.Catalog.Features.Tracks.GetTrackUploadUrl;
 

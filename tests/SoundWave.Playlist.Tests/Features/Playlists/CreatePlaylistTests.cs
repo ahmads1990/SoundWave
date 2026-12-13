@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Features.Playlists.CreatePlaylist;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests.Features.Playlists;
 

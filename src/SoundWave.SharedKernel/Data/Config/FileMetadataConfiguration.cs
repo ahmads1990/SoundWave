@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Entities;
+using SoundWave.SharedKernel.Storage;
 
 namespace SoundWave.SharedKernel.Data.Config;
 

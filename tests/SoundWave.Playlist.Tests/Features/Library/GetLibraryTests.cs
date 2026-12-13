@@ -4,7 +4,7 @@ using Moq;
 using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Data.Entities;
 using SoundWave.Playlist.Features.Library.GetLibrary;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests.Features.Library;
 

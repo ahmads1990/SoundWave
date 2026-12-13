@@ -6,7 +6,8 @@ using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Data;
 using SoundWave.Playlist.Data.Entities;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Data;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Features.Likes.LikePlaylist;
 

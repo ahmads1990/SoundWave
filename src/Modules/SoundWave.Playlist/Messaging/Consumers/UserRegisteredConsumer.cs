@@ -6,6 +6,7 @@ using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Data;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Data;
 
 namespace SoundWave.Playlist.Messaging.Consumers;
 

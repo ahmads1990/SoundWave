@@ -7,7 +7,8 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Albums.EditAlbum;
 using SoundWave.Catalog.Features.Genres.ValidateGenresExist;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Features.Albums;
 

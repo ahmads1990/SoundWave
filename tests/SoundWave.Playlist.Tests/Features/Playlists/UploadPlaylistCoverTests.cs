@@ -5,8 +5,8 @@ using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Features.Playlists.UploadPlaylistCover;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
 using SoundWave.SharedKernel.Storage.Services;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests.Features.Playlists;
 

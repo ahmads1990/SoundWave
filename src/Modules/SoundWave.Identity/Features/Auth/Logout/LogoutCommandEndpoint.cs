@@ -5,9 +5,10 @@ using Microsoft.AspNetCore.Routing;
 using SoundWave.Identity.Common;
 using SoundWave.Identity.Extensions;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Identity.Features.Auth.Logout;
 

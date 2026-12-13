@@ -6,9 +6,9 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models.Responses;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Features.Genres.ListGenres;
 

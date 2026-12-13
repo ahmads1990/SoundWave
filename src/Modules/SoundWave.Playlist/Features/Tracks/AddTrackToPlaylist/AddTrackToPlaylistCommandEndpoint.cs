@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Routing;
 using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Extensions;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Filters;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Filters;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Playlist.Features.Tracks.AddTrackToPlaylist;
 

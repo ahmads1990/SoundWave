@@ -1,5 +1,5 @@
-using SoundWave.SharedKernel.Entities;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Data;
 
 namespace SoundWave.Playlist.Data.IRepository;
 

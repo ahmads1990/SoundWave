@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SoundWave.Catalog.Data.IRepository;
-using SoundWave.SharedKernel.Entities;
 using System.Linq.Expressions;
+using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.Catalog.Data.Repository;
 

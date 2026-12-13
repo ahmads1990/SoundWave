@@ -29,8 +29,8 @@ public static class SharedConstants
 
     public static class Storage
     {
-        public const long DefaultMaxImageSizeBytes = Validation.FileMetadataValidator.DefaultMaxImageSizeBytes;
-        public const long DefaultMaxAudioSizeBytes = Validation.FileMetadataValidator.DefaultMaxAudioSizeBytes;
+        public const long DefaultMaxImageSizeBytes = global::SoundWave.SharedKernel.Storage.FileMetadataValidator.DefaultMaxImageSizeBytes;
+        public const long DefaultMaxAudioSizeBytes = global::SoundWave.SharedKernel.Storage.FileMetadataValidator.DefaultMaxAudioSizeBytes;
     }
 
     public static class Outbox

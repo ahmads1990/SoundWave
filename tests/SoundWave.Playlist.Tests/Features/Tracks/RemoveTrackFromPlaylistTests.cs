@@ -6,7 +6,7 @@ using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Common.Enums;
 using SoundWave.Playlist.Data.Entities;
 using SoundWave.Playlist.Features.Tracks.RemoveTrackFromPlaylist;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests.Features.Tracks;
 

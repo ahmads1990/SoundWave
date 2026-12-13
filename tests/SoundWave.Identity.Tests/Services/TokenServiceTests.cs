@@ -2,15 +2,15 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.Identity.Dtos;
 using SoundWave.Identity.Services;
 using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Configs;
-using SoundWave.SharedKernel.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Identity.Tests.Services;
 

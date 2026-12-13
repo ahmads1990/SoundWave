@@ -1,8 +1,8 @@
 using System.Reflection;
 using MassTransit.EntityFrameworkCoreIntegration;
 using Microsoft.EntityFrameworkCore;
-using SoundWave.SharedKernel.Entities;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.SharedKernel.Data;
 

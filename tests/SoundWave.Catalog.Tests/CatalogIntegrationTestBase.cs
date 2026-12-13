@@ -4,8 +4,9 @@ using Moq;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Data.Repository;
-using SoundWave.SharedKernel.Interfaces;
 using SoundWave.Testing.Core;
+using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests;
 
@@ -72,10 +73,10 @@ public abstract class CatalogIntegrationTestBase : IntegrationTestBase
         return readContext;
     }
 
-    internal ICatalogRepository<TEntity> CreateRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Entities.BaseEntity
+    internal ICatalogRepository<TEntity> CreateRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Common.BaseEntity
         => new CatalogRepository<TEntity>(DbContext);
 
-    internal ICatalogReadRepository<TEntity> CreateReadRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Entities.BaseEntity
+    internal ICatalogReadRepository<TEntity> CreateReadRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Common.BaseEntity
         => new CatalogReadRepository<TEntity>(CreateReadDbContext());
 
     protected override DbContext CreateDbContext(string connectionString)

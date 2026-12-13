@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.Routing;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Extensions;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Models.Responses;
+using SoundWave.SharedKernel.Storage.Services;
 
 namespace SoundWave.Catalog.Features.Albums.UploadAlbumCover;
 

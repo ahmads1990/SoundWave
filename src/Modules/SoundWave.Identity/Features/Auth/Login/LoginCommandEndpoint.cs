@@ -7,8 +7,9 @@ using SoundWave.Identity.Common;
 using SoundWave.Identity.Dtos;
 using SoundWave.Identity.Extensions;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Filters;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Filters;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Identity.Features.Auth.Login;
 

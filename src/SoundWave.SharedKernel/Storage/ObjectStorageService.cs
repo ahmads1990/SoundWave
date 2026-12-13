@@ -2,7 +2,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using SoundWave.SharedKernel.Configs;
+using SoundWave.SharedKernel.Storage.Configs;
 
 namespace SoundWave.SharedKernel.Storage;
 

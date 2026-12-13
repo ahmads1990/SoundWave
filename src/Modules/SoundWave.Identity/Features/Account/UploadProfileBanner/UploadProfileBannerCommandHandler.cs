@@ -2,10 +2,9 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Identity.Common;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
 using SoundWave.SharedKernel.Storage.Services;
 
 namespace SoundWave.Identity.Features.Account.UploadProfileBanner;

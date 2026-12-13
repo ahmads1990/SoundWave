@@ -4,8 +4,9 @@ using Moq;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Genres.ListGenres;
-using SoundWave.SharedKernel.Interfaces;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Tests.Features.Genres;
 
@@ -33,7 +34,7 @@ public class ListGenresTests : CatalogIntegrationTestBase
         {
             new(1, "Cached Genre", GenreType.Genre)
         };
-        var cachedResponse = new SoundWave.SharedKernel.Models.Responses.PaginatedResponse<ListGenreDto>(cachedItems, 1, 0, 10);
+        var cachedResponse = new SoundWave.SharedKernel.Web.Models.Responses.PaginatedResponse<ListGenreDto>(cachedItems, 1, 0, 10);
 
         _cachingServiceMock
             .Setup(x => x.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

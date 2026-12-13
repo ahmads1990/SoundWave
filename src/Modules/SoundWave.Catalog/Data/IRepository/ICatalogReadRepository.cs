@@ -1,5 +1,6 @@
-using SoundWave.SharedKernel.Entities;
 using System.Linq.Expressions;
+using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Data;
 
 namespace SoundWave.Catalog.Data.IRepository;
 

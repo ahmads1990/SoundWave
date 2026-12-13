@@ -4,8 +4,8 @@ using Moq;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Artists.GetArtistProfile;
-using SoundWave.SharedKernel.Interfaces;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Catalog.Tests.Features.Artists;
 

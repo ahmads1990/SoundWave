@@ -2,16 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.Identity.Dtos;
 using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Configs;
-using SoundWave.SharedKernel.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Identity.Services;
 

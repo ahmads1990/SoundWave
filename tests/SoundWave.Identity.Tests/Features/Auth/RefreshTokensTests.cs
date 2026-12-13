@@ -2,7 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using SoundWave.Identity.Common;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.Repository;
 using SoundWave.Identity.Dtos;
 using SoundWave.Identity.Features.Auth.RefreshTokens;

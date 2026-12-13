@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using SoundWave.Catalog.Contracts.IntegrationEvents;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Messaging.Consumers;
 using SoundWave.SharedKernel.Common;
 

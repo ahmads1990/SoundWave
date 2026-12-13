@@ -1,6 +1,6 @@
 using MassTransit;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Entities;
+using SoundWave.SharedKernel.Storage;
 
 namespace SoundWave.SharedKernel.Storage.Events;
 

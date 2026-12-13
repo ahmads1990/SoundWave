@@ -7,7 +7,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Contracts.IntegrationEvents;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Artists.RejectArtistAccount;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Features.Artists;
 

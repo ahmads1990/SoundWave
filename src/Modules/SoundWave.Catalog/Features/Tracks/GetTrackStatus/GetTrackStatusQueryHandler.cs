@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Features.Tracks.GetTrackStatus;
 

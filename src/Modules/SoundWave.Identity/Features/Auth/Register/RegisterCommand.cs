@@ -1,7 +1,7 @@
 using Mapster;
 using MediatR;
 using SoundWave.Identity.Common;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.Identity.Features.Auth.Register;

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using SoundWave.Playlist.Data.Entities;
 using SoundWave.Playlist.Features.Playlists.GetMyPlaylistsSimple;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests.Features.Playlists;
 

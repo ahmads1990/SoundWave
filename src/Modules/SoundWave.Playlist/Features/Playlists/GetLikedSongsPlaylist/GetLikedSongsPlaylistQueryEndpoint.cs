@@ -6,7 +6,8 @@ using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Extensions;
 using SoundWave.Playlist.Features.Playlists.GetPlaylist;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Playlist.Features.Playlists.GetLikedSongsPlaylist;
 

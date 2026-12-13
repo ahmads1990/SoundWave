@@ -5,7 +5,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Catalog.Features.Genres.UpdateGenre;
 

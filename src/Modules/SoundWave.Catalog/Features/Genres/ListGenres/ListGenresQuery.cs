@@ -1,8 +1,8 @@
 using MediatR;
 using SoundWave.Catalog.Common;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web.Models;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Features.Genres.ListGenres;
 

@@ -5,7 +5,7 @@ using Moq;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Genres.UpdateGenre;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Catalog.Tests.Features.Genres;
 

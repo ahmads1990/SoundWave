@@ -2,8 +2,7 @@ using Hangfire;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using SoundWave.Identity.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models;
+using SoundWave.SharedKernel.Email;
 
 namespace SoundWave.Identity.Events.Notifications.PasswordResetRequested;
 

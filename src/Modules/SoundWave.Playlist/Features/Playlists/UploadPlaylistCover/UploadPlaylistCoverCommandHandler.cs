@@ -4,9 +4,8 @@ using Microsoft.Extensions.Logging;
 using SoundWave.Playlist.Common;
 using SoundWave.Playlist.Data.IRepository;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models.Responses;
 using SoundWave.SharedKernel.Storage.Services;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Features.Playlists.UploadPlaylistCover;
 

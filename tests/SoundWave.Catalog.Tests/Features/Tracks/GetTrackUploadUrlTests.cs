@@ -6,9 +6,8 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Tracks.GetTrackUploadUrl;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Entities;
-using SoundWave.SharedKernel.Interfaces;
 using SoundWave.SharedKernel.Storage;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Features.Tracks;
 

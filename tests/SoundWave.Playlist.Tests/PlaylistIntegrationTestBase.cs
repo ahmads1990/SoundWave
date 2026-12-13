@@ -4,8 +4,9 @@ using Moq;
 using SoundWave.Playlist.Data;
 using SoundWave.Playlist.Data.IRepository;
 using SoundWave.Playlist.Data.Repository;
-using SoundWave.SharedKernel.Interfaces;
 using SoundWave.Testing.Core;
+using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist.Tests;
 
@@ -38,10 +39,10 @@ public abstract class PlaylistIntegrationTestBase : IntegrationTestBase
         return readContext;
     }
 
-    internal IPlaylistRepository<TEntity> CreateRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Entities.BaseEntity
+    internal IPlaylistRepository<TEntity> CreateRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Common.BaseEntity
         => new PlaylistRepository<TEntity>(DbContext);
 
-    internal IPlaylistReadRepository<TEntity> CreateReadRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Entities.BaseEntity
+    internal IPlaylistReadRepository<TEntity> CreateReadRepository<TEntity>() where TEntity : SoundWave.SharedKernel.Common.BaseEntity
         => new PlaylistReadRepository<TEntity>(CreateReadDbContext());
 
     protected override DbContext CreateDbContext(string connectionString)

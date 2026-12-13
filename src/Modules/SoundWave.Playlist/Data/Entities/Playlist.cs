@@ -1,5 +1,5 @@
 using SoundWave.Playlist.Common.Enums;
-using SoundWave.SharedKernel.Entities;
+using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.Playlist.Data.Entities;
 

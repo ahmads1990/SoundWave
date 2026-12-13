@@ -1,5 +1,5 @@
 using FluentValidation;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.API.Middlewares;
 

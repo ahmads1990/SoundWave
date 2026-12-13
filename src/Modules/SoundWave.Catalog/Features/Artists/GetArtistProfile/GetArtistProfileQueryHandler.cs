@@ -6,8 +6,8 @@ using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Catalog.Features.Artists.GetArtistProfile;
 

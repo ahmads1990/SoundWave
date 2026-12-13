@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Contracts.IntegrationEvents;
 using SoundWave.Identity.Data;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.Identity.Messaging.Consumers;

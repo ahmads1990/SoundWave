@@ -1,7 +1,7 @@
 using MediatR;
 using SoundWave.Identity.Common;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Storage.Services;
 
 namespace SoundWave.Identity.Features.Account.UploadProfilePicture;
 

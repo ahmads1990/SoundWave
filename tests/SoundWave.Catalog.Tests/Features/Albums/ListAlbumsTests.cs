@@ -6,9 +6,10 @@ using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Albums.GetNewReleases;
 using SoundWave.Catalog.Features.Albums.ListAlbums;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models.Responses;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Tests.Features.Albums;
 

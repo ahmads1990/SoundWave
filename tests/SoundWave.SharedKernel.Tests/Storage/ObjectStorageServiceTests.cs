@@ -4,9 +4,9 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
-using SoundWave.SharedKernel.Configs;
 using SoundWave.SharedKernel.Storage;
 using System.Net;
+using SoundWave.SharedKernel.Storage.Configs;
 
 namespace SoundWave.SharedKernel.Tests.Storage;
 

@@ -1,4 +1,4 @@
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Caching;
 
 namespace SoundWave.Catalog.Common;
 

@@ -7,7 +7,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Genres.ValidateGenresExist;
 using SoundWave.Catalog.Features.Tracks.UpdateTrack;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Features.Tracks;
 

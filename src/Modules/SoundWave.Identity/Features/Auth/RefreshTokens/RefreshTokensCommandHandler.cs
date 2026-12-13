@@ -2,7 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SoundWave.Identity.Common;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.IRepository;
 using SoundWave.Identity.Dtos;
 using SoundWave.Identity.Services;
@@ -50,7 +50,7 @@ internal class RefreshTokensCommandHandler(
 
     #region Private Methods
 
-    private async Task<Data.Entites.RefreshToken?> GetValidRefreshTokenAsync(Guid userId, string rawRefreshToken, CancellationToken cancellationToken)
+    private async Task<Data.Entities.RefreshToken?> GetValidRefreshTokenAsync(Guid userId, string rawRefreshToken, CancellationToken cancellationToken)
     {
         var activeTokens = await refreshTokenRepo.GetAll()
             .Where(r => r.UserId == userId && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)

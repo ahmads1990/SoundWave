@@ -5,12 +5,12 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using SoundWave.API.Middlewares;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models.Responses;
 using StackExchange.Redis;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
+using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.API.Tests.Middlewares;
 

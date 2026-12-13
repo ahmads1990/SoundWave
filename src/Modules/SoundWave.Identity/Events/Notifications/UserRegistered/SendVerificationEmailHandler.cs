@@ -3,8 +3,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using SoundWave.Identity.Common;
 using SoundWave.Identity.Events.Notifications.VerificationEmailRequested;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models;
+using SoundWave.SharedKernel.Email;
 
 namespace SoundWave.Identity.Events.Notifications.UserRegistered;
 

@@ -10,7 +10,7 @@ using SoundWave.Catalog.Features.Albums.CreateSingle;
 using SoundWave.Catalog.Features.Genres.ValidateGenresExist;
 using SoundWave.Catalog.Features.Tracks.CreateTrack;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Tests.Features.Albums;
 

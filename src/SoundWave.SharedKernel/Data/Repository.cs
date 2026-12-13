@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using SoundWave.SharedKernel.Entities;
-using SoundWave.SharedKernel.Interfaces;
 using System.Linq.Expressions;
+using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.SharedKernel.Data;
 

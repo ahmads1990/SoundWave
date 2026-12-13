@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using SoundWave.Identity.Common;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.SharedKernel.Data;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Identity.Data;
 

@@ -2,12 +2,11 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using SoundWave.Identity.Common;
-using SoundWave.Identity.Data.Entites;
+using SoundWave.Identity.Data.Entities;
 using SoundWave.Identity.Data.Repository;
 using SoundWave.Identity.Features.Account.UpdateProfileImages;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Entities;
-using SoundWave.SharedKernel.Interfaces;
+using SoundWave.SharedKernel.Storage;
 
 namespace SoundWave.Identity.Tests.Features.Account;
 

@@ -1,5 +1,5 @@
 using SoundWave.Playlist.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Playlist.Extensions;
 

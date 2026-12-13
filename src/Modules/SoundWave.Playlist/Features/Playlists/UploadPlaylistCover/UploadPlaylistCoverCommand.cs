@@ -1,7 +1,7 @@
 using MediatR;
 using SoundWave.Playlist.Common;
 using SoundWave.SharedKernel.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Storage.Services;
 
 namespace SoundWave.Playlist.Features.Playlists.UploadPlaylistCover;
 

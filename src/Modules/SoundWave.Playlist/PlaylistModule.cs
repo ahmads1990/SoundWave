@@ -11,6 +11,7 @@ using SoundWave.Playlist.Messaging.Consumers;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
 using System.Reflection;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Playlist;
 

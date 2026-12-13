@@ -1,5 +1,5 @@
 using SoundWave.Catalog.Common;
-using SoundWave.SharedKernel.Models.Requests;
+using SoundWave.SharedKernel.Web.Models.Requests;
 
 namespace SoundWave.Catalog.Features.Albums.GetNewReleases;
 

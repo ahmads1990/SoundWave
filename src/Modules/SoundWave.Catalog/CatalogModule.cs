@@ -12,6 +12,7 @@ using SoundWave.Catalog.Services;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
 using System.Reflection;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog;
 
@@ -31,7 +32,7 @@ public static class CatalogModule
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationSubmittedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationApprovedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationRejectedEmailConsumer>();
-        configurator.AddConsumer<Events.Consumers.TrackFileValidatorConsumer>(c =>
+        configurator.AddConsumer<Messaging.Consumers.TrackFileValidatorConsumer>(c =>
         {
             c.UseConcurrentMessageLimit(2);
         });

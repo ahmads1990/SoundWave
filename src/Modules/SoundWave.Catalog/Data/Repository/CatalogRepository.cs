@@ -1,6 +1,6 @@
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Data;
-using SoundWave.SharedKernel.Entities;
+using SoundWave.SharedKernel.Common;
 
 namespace SoundWave.Catalog.Data.Repository;
 

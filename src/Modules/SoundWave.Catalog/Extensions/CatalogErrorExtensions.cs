@@ -1,5 +1,5 @@
 using SoundWave.Catalog.Common;
-using SoundWave.SharedKernel.Models.Responses;
+using SoundWave.SharedKernel.Web.Models.Responses;
 
 namespace SoundWave.Catalog.Extensions;
 

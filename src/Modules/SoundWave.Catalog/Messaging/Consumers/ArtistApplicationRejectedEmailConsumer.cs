@@ -6,8 +6,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Contracts.IntegrationEvents;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities.Lookups;
-using SoundWave.SharedKernel.Interfaces;
-using SoundWave.SharedKernel.Models;
+using SoundWave.SharedKernel.Email;
 
 namespace SoundWave.Catalog.Messaging.Consumers;
 

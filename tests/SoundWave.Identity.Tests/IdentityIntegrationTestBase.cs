@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using SoundWave.Identity.Data;
-using SoundWave.SharedKernel.Interfaces;
 using SoundWave.Testing.Core;
+using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Identity.Tests;
 
