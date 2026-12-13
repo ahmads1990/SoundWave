@@ -50,11 +50,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const initAuth = async () => {
-      const token = tokenStorage.getAccessToken();
+      let activeToken = tokenStorage.getAccessToken();
       const storedUser = tokenStorage.getUser();
+      const refreshToken = tokenStorage.getRefreshToken();
 
-      if (token && !isTokenExpired(token)) {
-        const currentUser = storedUser || extractUserFromToken(token);
+      if ((!activeToken || isTokenExpired(activeToken)) && refreshToken && storedUser?.id) {
+        try {
+          const refreshed = await authService.refreshTokens(storedUser.id, refreshToken);
+          tokenStorage.setTokens(refreshed.jwtToken, refreshed.refreshToken);
+          activeToken = refreshed.jwtToken;
+        } catch {
+          activeToken = null;
+        }
+      }
+
+      if (activeToken && !isTokenExpired(activeToken)) {
+        const currentUser = storedUser || extractUserFromToken(activeToken);
         if (currentUser) {
           setUser(currentUser);
           tokenStorage.setUser(currentUser);
@@ -103,17 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (data: RegisterRequest) => {
-    const response = await authService.register(data);
-    const token = response.jwtToken || response.accessToken;
-    if (token) {
-      tokenStorage.setTokens(token, response.refreshToken);
-      const registeredUser = response.user || extractUserFromToken(token);
-      if (registeredUser) {
-        tokenStorage.setUser(registeredUser);
-        setUser(registeredUser);
-      }
-      void refreshProfile();
-    }
+    await authService.register(data);
   };
 
   const logout = async () => {

@@ -99,6 +99,8 @@ api.interceptors.response.use(
           processQueue(null, newJwt);
           return api(originalRequest);
         }
+
+        throw new Error('Refresh response did not include an access token');
       } catch (refreshError) {
         processQueue(refreshError, null);
         tokenStorage.clearTokens();

@@ -5,13 +5,31 @@ import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { useAuth } from '../../contexts/AuthContext';
 
+const COUNTRY_OPTIONS = [
+  { id: 186, name: 'United States' },
+  { id: 185, name: 'United Kingdom' },
+  { id: 32, name: 'Canada' },
+  { id: 9, name: 'Australia' },
+  { id: 65, name: 'Germany' },
+  { id: 61, name: 'France' },
+  { id: 52, name: 'Egypt' },
+  { id: 151, name: 'Saudi Arabia' },
+  { id: 184, name: 'United Arab Emirates' },
+  { id: 77, name: 'India' },
+];
+
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
-  const [userName, setUserName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [gender, setGender] = useState<number>(0);
+  const [countryId, setCountryId] = useState<number>(186);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -24,20 +42,24 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
 
     try {
       setLoading(true);
       await register({
-        userName,
         email,
         password,
-        confirmPassword,
+        firstName,
+        lastName,
+        displayName,
+        dateOfBirth: dateOfBirth || undefined,
+        gender,
+        countryId,
       });
-      navigate('/');
+      navigate('/login');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed. Please try again.';
       setError(msg);
@@ -61,14 +83,37 @@ export const RegisterPage: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="First name"
+            type="text"
+            placeholder="First name"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            icon={<User className="w-4 h-4" />}
+            autoComplete="given-name"
+            required
+          />
+          <Input
+            label="Last name"
+            type="text"
+            placeholder="Last name"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            icon={<User className="w-4 h-4" />}
+            autoComplete="family-name"
+            required
+          />
+        </div>
+
         <Input
-          label="Username"
+          label="Display name"
           type="text"
           placeholder="What should we call you?"
-          value={userName}
-          onChange={(e) => setUserName(e.target.value)}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
           icon={<User className="w-4 h-4" />}
-          autoComplete="username"
+          autoComplete="nickname"
           required
         />
 
@@ -83,10 +128,48 @@ export const RegisterPage: React.FC = () => {
           required
         />
 
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Input
+            label="Date of birth"
+            type="date"
+            value={dateOfBirth}
+            onChange={(e) => setDateOfBirth(e.target.value)}
+            autoComplete="bday"
+          />
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-white tracking-wide">Gender</label>
+            <select
+              value={gender}
+              onChange={(e) => setGender(Number(e.target.value))}
+              className="w-full rounded-md bg-[#121212] border border-[#727272] hover:border-white focus:border-white px-3 py-2.5 text-sm text-white focus:outline-none"
+            >
+              <option value={0}>Male</option>
+              <option value={1}>Female</option>
+              <option value={2}>Other</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-white tracking-wide">Country</label>
+            <select
+              value={countryId}
+              onChange={(e) => setCountryId(Number(e.target.value))}
+              className="w-full rounded-md bg-[#121212] border border-[#727272] hover:border-white focus:border-white px-3 py-2.5 text-sm text-white focus:outline-none"
+            >
+              {COUNTRY_OPTIONS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         <Input
           label="Create a password"
           type="password"
-          placeholder="Create a password"
+          placeholder="At least 8 characters"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           icon={<Lock className="w-4 h-4" />}

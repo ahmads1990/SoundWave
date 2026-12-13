@@ -32,9 +32,13 @@ export interface LoginRequest {
 
 export interface RegisterRequest {
   email: string;
-  userName: string;
-  password?: string;
-  confirmPassword?: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  dateOfBirth?: string;
+  gender: number;
+  countryId: number;
 }
 
 export interface ForgotPasswordRequest {
@@ -48,6 +52,6 @@ export interface ResetPasswordRequest {
 }
 
 export interface RefreshTokenRequest {
-  accessToken: string;
+  userId: string;
   refreshToken: string;
 }

@@ -1,6 +1,5 @@
 import { api } from '../api/api';
 import {
-  AuthResponse,
   ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
@@ -20,11 +19,21 @@ export const authService = {
     return data;
   },
 
-  register: async (data: RegisterRequest): Promise<AuthResponse> => {
-    const response = await api.post<ApiResponse<AuthResponse>>('/v1/auth/register', data);
+  register: async (data: RegisterRequest): Promise<string> => {
+    const response = await api.post<ApiResponse<string>>('/v1/auth/register', data);
     const result = response.data.data;
     if (!result) throw new Error(response.data.message || 'Registration failed');
     return result;
+  },
+
+  refreshTokens: async (userId: string, refreshToken: string): Promise<UserTokensDto> => {
+    const response = await api.post<ApiResponse<UserTokensDto>>('/v1/auth/refresh-tokens', {
+      userId,
+      refreshToken,
+    });
+    const data = response.data.data;
+    if (!data?.jwtToken) throw new Error(response.data.message || 'Session refresh failed');
+    return data;
   },
 
   forgotPassword: async (data: ForgotPasswordRequest): Promise<void> => {
