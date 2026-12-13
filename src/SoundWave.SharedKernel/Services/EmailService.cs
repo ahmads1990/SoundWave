@@ -152,7 +152,7 @@ public class EmailService : IEmailService
     /// <param name="templateBasePath">The resolved base path for templates.</param>
     /// <param name="isHtml">Determines whether to load the HTML or text version.</param>
     /// <returns>The processed template string.</returns>
-    private static async Task<string> FetchEmailTemplate(string template, Dictionary<string, string> templateModel, string templateBasePath, bool isHtml = true)
+    internal static async Task<string> FetchEmailTemplate(string template, Dictionary<string, string> templateModel, string templateBasePath, bool isHtml = true)
     {
         var templateFileType = isHtml ? "html" : "txt";
         var templatePath = Path.Combine(templateBasePath, template, $"{template}.{templateFileType}");

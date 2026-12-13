@@ -81,4 +81,76 @@ public class CleanupStaleUploadsJobTests
         _storageServiceMock.Verify(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _fileMetadataRepositoryMock.Verify(r => r.UpdateAsync(It.IsAny<FileMetadata>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldReturnEarly_WhenNoStaleUploadsFound()
+    {
+        _fileMetadataRepositoryMock
+            .Setup(r => r.GetStaleUploadsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        await BuildJob().ExecuteAsync();
+
+        _storageServiceMock.Verify(s => s.ExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fileMetadataRepositoryMock.Verify(r => r.UpdateAsync(It.IsAny<FileMetadata>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldStopEarly_WhenCancellationRequested()
+    {
+        using var cts = new CancellationTokenSource();
+        var first = FileMetadata.CreatePendingUpload(Guid.NewGuid(), "audio/raw/1.mp3", "1.mp3", FileType.Track, "audio/mpeg", 1024);
+        var second = FileMetadata.CreatePendingUpload(Guid.NewGuid(), "audio/raw/2.mp3", "2.mp3", FileType.Track, "audio/mpeg", 1024);
+
+        _fileMetadataRepositoryMock
+            .Setup(r => r.GetStaleUploadsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([first, second]);
+
+        _storageServiceMock
+            .Setup(s => s.ExistsAsync(first.StorageKey, It.IsAny<CancellationToken>()))
+            .Callback(cts.Cancel)
+            .ReturnsAsync(true);
+
+        await BuildJob().ExecuteAsync(cts.Token);
+
+        _storageServiceMock.Verify(s => s.ExistsAsync(first.StorageKey, It.IsAny<CancellationToken>()), Times.Once);
+        _storageServiceMock.Verify(s => s.ExistsAsync(second.StorageKey, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldIsolateErrors_WhenFirstRecordThrowsAndSecondSucceeds()
+    {
+        var first = FileMetadata.CreatePendingUpload(Guid.NewGuid(), "audio/raw/1.mp3", "1.mp3", FileType.Track, "audio/mpeg", 1024);
+        var second = FileMetadata.CreatePendingUpload(Guid.NewGuid(), "audio/raw/2.mp3", "2.mp3", FileType.Track, "audio/mpeg", 1024);
+
+        _fileMetadataRepositoryMock
+            .Setup(r => r.GetStaleUploadsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([first, second]);
+
+        _storageServiceMock.Setup(s => s.ExistsAsync(first.StorageKey, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("transient"));
+        _storageServiceMock.Setup(s => s.ExistsAsync(second.StorageKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await BuildJob().ExecuteAsync();
+
+        first.Status.Should().Be(FileStatus.PendingUpload);
+        second.Status.Should().Be(FileStatus.PendingValidation);
+        _fileMetadataRepositoryMock.Verify(r => r.UpdateAsync(second, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(3, 12, 72)]
+    [InlineData(0, 12, 12)]
+    [InlineData(null, -5, 24)]
+    public void GetCutoffTimeSpan_ShouldApplyPrecedenceAndFallbackDefaults(int? cutoffDays, int cutoffHours, int expectedHours)
+    {
+        var config = new CleanupStaleUploadsConfig
+        {
+            CutoffDays = cutoffDays,
+            CutoffHours = cutoffHours
+        };
+
+        config.GetCutoffTimeSpan().Should().Be(TimeSpan.FromHours(expectedHours));
+    }
 }

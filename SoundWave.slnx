@@ -40,9 +40,11 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SoundWave.Analytics.Tests/SoundWave.Analytics.Tests.csproj" />
+    <Project Path="tests/SoundWave.API.Tests/SoundWave.API.Tests.csproj" />
     <Project Path="tests/SoundWave.Catalog.Tests/SoundWave.Catalog.Tests.csproj" />
     <Project Path="tests/SoundWave.Identity.Tests/SoundWave.Identity.Tests.csproj" />
     <Project Path="tests/SoundWave.Playlist.Tests/SoundWave.Playlist.Tests.csproj" />
+    <Project Path="tests/SoundWave.SharedKernel.Tests/SoundWave.SharedKernel.Tests.csproj" />
     <Project Path="tests/SoundWave.Social.Tests/SoundWave.Social.Tests.csproj" />
     <Project Path="tests/SoundWave.Streaming.Tests/SoundWave.Streaming.Tests.csproj" />
     <Project Path="tests/SoundWave.Testing.Core/SoundWave.Testing.Core.csproj" />
