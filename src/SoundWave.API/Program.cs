@@ -47,7 +47,7 @@ builder.Services.AddOpenApi(options =>
 });
 
 // Shared Kernel Wiring (Redis, Hangfire, JWT, config options)
-builder.Services.AddSharedKernel(builder.Configuration);
+builder.Services.AddSharedKernel(builder.Configuration, builder.Environment);
 
 // Identity Module Wiring
 builder.Services.AddIdentityModuleServices(builder.Configuration);

@@ -109,7 +109,7 @@ internal sealed class TrackFileValidatorConsumer(
                 var validationResult = validator.ValidateAudio(rawStream, effectiveFileName);
                 if (!validationResult.IsSuccess)
                 {
-                    await MarkPermanentFailureAsync(trackId, message.FileId, fileMetadata, validationResult.ErrorMessage, ct);
+                    await MarkPermanentFailureAsync(trackId, message.FileId, fileMetadata, validationResult.ErrorMessage ?? "Audio file failed validation.", ct);
                     return;
                 }
             }

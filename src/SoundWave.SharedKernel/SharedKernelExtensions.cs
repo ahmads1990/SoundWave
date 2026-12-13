@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using SoundWave.SharedKernel.Common;
@@ -39,7 +40,10 @@ public static class SharedKernelExtensions
     /// <param name="services">The service collection to register into.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <returns>The service collection for chaining.</returns>
-    public static IServiceCollection AddSharedKernel(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddSharedKernel(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
     {
         services.AddDbContext<SharedKernelDbContext>((sp, options) =>
         {
@@ -50,7 +54,7 @@ public static class SharedKernelExtensions
         });
 
         services.AddSharedKernelServices();
-        services.AddSharedKernelConfiguration(configuration);
+        services.AddSharedKernelConfiguration(configuration, environment);
 
         return services;
     }
@@ -184,7 +188,10 @@ public static class SharedKernelExtensions
     /// <param name="services">The service collection to register into.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <returns>The service collection for chaining.</returns>
-    public static IServiceCollection AddSharedKernelConfiguration(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddSharedKernelConfiguration(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
     {
         services.Configure<JwtConfig>(configuration.GetSection(SharedConstants.JwtConfigSectionName));
         services.Configure<SMTPConfig>(configuration.GetSection(nameof(SMTPConfig)));
@@ -198,7 +205,7 @@ public static class SharedKernelExtensions
         services.AddMapsterConfiguration();
         services.AddRedisConfiguration(configuration);
         services.AddHangfireConfiguration(configuration);
-        services.AddJwtAuthentication(configuration);
+        services.AddJwtAuthentication(configuration, environment);
         services.AddObjectStorageConfiguration(configuration);
 
         return services;
@@ -211,6 +218,7 @@ public static class SharedKernelExtensions
     /// </summary>
     public static IServiceCollection AddRedisConfiguration(this IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<RedisConfig>(configuration.GetSection(nameof(RedisConfig)));
         var settings = configuration.GetSection(nameof(RedisConfig)).Get<RedisConfig>();
         var options = new ConfigurationOptions
         {
@@ -254,7 +262,10 @@ public static class SharedKernelExtensions
     /// <summary>
     /// Registers JWT Bearer authentication and role-based authorization policies (Admin, Artist, Listener).
     /// </summary>
-    public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddJwtAuthentication(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
     {
         var jwtConfig = configuration.GetSection(SharedConstants.JwtConfigSectionName).Get<JwtConfig>();
         if (jwtConfig == null) throw new InvalidOperationException("JwtConfig is missing");
@@ -266,7 +277,7 @@ public static class SharedKernelExtensions
             options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
         }).AddJwtBearer(options =>
         {
-            options.RequireHttpsMetadata = false;
+            options.RequireHttpsMetadata = !(environment?.IsDevelopment() ?? false);
             options.SaveToken = false;
             options.TokenValidationParameters = new TokenValidationParameters
             {
