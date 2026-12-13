@@ -399,4 +399,7 @@ client/.eslintcache
 **/*.browser-check.json
 docs/diagrams/*.tmp
 
+# Floorplan generated architecture map
+floorplan/
+
 /client/.env
