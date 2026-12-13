@@ -15,6 +15,7 @@ public class EditAlbumTests : CatalogIntegrationTestBase
 {
     private readonly Mock<ILogger<EditAlbumCommandHandler>> _loggerMock = new();
     private readonly Mock<ICurrentUserService> _currentUserMock = new();
+    private readonly Mock<ICachingService> _cachingServiceMock = new();
     private readonly Mock<ISender> _senderMock = new();
     private readonly EditAlbumRequestValidator _validator = new();
 
@@ -29,6 +30,7 @@ public class EditAlbumTests : CatalogIntegrationTestBase
             CreateRepository<Artist>(),
             _senderMock.Object,
             _currentUserMock.Object,
+            _cachingServiceMock.Object,
             _loggerMock.Object);
     }
 

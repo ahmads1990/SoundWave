@@ -16,6 +16,7 @@ namespace SoundWave.Catalog.Features.Albums.PublishAlbum;
 internal class PublishAlbumCommandHandler(
     ICatalogRepository<Album> albumRepository,
     ICurrentUserService currentUserService,
+    ICachingService cachingService,
     ILogger<PublishAlbumCommandHandler> logger)
     : IRequestHandler<PublishAlbumCommand, Result<CatalogError, Guid>>
 {
@@ -27,13 +28,13 @@ internal class PublishAlbumCommandHandler(
         if (!validation.IsSuccess)
             return Result<CatalogError, Guid>.Failure(validation.Error, validation.ErrorMessage);
 
-        var albumId = await PublishAndSaveAsync(request.AlbumId, cancellationToken);
+        var albumId = await PublishAndSaveAsync(request.AlbumId, validation.Data!, cancellationToken);
         return Result<CatalogError, Guid>.Success(albumId);
     }
 
     #region Private Methods
 
-    private async Task<Result<CatalogError, Guid>> ValidateAsync(
+    private async Task<Result<CatalogError, IReadOnlyList<Guid>>> ValidateAsync(
         PublishAlbumCommand request,
         CancellationToken cancellationToken)
     {
@@ -47,6 +48,7 @@ internal class PublishAlbumCommandHandler(
                 Exists = true,
                 IsPrimaryArtist = a.AlbumArtists.Any(aa => aa.Order == 0 && aa.Artist.UserId == userId),
                 IsPublished = a.IsPublished,
+                ArtistIds = a.AlbumArtists.Select(aa => aa.ArtistId).ToList(),
                 TrackCount = a.Tracks.Count(t => !t.IsDeleted),
                 AllTracksReady = a.Tracks
                     .Where(t => !t.IsDeleted)
@@ -57,38 +59,39 @@ internal class PublishAlbumCommandHandler(
         if (albumValidation is null)
         {
             logger.LogWarning("Publish album rejected — album {AlbumId} not found", request.AlbumId);
-            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumNotFound, $"Album '{request.AlbumId}' not found.");
+            return Result<CatalogError, IReadOnlyList<Guid>>.Failure(CatalogError.AlbumNotFound, $"Album '{request.AlbumId}' not found.");
         }
 
         if (!albumValidation.IsPrimaryArtist)
         {
             logger.LogWarning("Publish album rejected — user {UserId} is not the primary artist of album {AlbumId}", userId, request.AlbumId);
-            return Result<CatalogError, Guid>.Failure(CatalogError.UnauthorizedAlbumAccess, "Only the primary artist can publish this album.");
+            return Result<CatalogError, IReadOnlyList<Guid>>.Failure(CatalogError.UnauthorizedAlbumAccess, "Only the primary artist can publish this album.");
         }
 
         if (albumValidation.IsPublished)
         {
             logger.LogWarning("Publish album rejected — album {AlbumId} is already published", request.AlbumId);
-            return Result<CatalogError, Guid>.Failure(CatalogError.AlbumAlreadyPublished, "This album is already published.");
+            return Result<CatalogError, IReadOnlyList<Guid>>.Failure(CatalogError.AlbumAlreadyPublished, "This album is already published.");
         }
 
         if (albumValidation.TrackCount == 0)
         {
             logger.LogWarning("Publish album rejected — album {AlbumId} has no tracks", request.AlbumId);
-            return Result<CatalogError, Guid>.Failure(CatalogError.CannotPublishEmptyAlbum, "Cannot publish an album with no tracks.");
+            return Result<CatalogError, IReadOnlyList<Guid>>.Failure(CatalogError.CannotPublishEmptyAlbum, "Cannot publish an album with no tracks.");
         }
 
         if (!albumValidation.AllTracksReady)
         {
             logger.LogWarning("Publish album rejected — album {AlbumId} has tracks without processed audio", request.AlbumId);
-            return Result<CatalogError, Guid>.Failure(CatalogError.TracksNotReady, "All tracks must have processed audio before publishing.");
+            return Result<CatalogError, IReadOnlyList<Guid>>.Failure(CatalogError.TracksNotReady, "All tracks must have processed audio before publishing.");
         }
 
-        return Result<CatalogError, Guid>.Success(request.AlbumId);
+        return Result<CatalogError, IReadOnlyList<Guid>>.Success(albumValidation.ArtistIds);
     }
 
     private async Task<Guid> PublishAndSaveAsync(
         Guid albumId,
+        IReadOnlyList<Guid> artistIds,
         CancellationToken cancellationToken)
     {
         var album = new Album
@@ -101,6 +104,7 @@ internal class PublishAlbumCommandHandler(
         // Zero-read partial update via SaveInclude
         albumRepository.SaveInclude(album, nameof(Album.IsPublished), nameof(Album.ReleaseDate));
         await albumRepository.SaveChanges(cancellationToken);
+        await cachingService.InvalidateAlbumsAndArtistsAsync(artistIds, cancellationToken);
 
         logger.LogInformation("Album '{AlbumId}' published successfully", albumId);
         return album.Id;

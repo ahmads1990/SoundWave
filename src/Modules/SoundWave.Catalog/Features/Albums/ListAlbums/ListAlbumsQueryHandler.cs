@@ -27,10 +27,11 @@ internal class ListAlbumsQueryHandler(
     {
         bool? effectiveIsPublished = currentUserService.IsInRole("Admin") ? request.IsPublished : true;
 
+        var version = await cachingService.GetAsync(Constants.Caching.AlbumsVersionKey, cancellationToken) ?? "0";
         var cacheKey = Constants.Caching.GetListAlbumsKey(
             request.PageIndex, request.PageSize, request.Title, request.GenreId,
             request.ArtistId, effectiveIsPublished, request.AlbumType,
-            request.OrderBy, request.SortDirection);
+            request.OrderBy, request.SortDirection, version);
 
         var cached = await cachingService.GetAsync(cacheKey, cancellationToken);
         if (!string.IsNullOrEmpty(cached))

@@ -43,26 +43,31 @@ internal static class Constants
     internal static class Caching
     {
         private const string GenresListPrefix = "catalog:genres:";
+        internal const string GenresVersionKey = "catalog:v:genres";
         internal const int GenresListTtlMinutes = 60 * 24; // 24 hours
 
         private const string ArtistProfilePrefix = "catalog:artist:";
         internal const int ArtistProfileTtlMinutes = 60; // 1 hour
 
         private const string NewReleasesPrefix = "catalog:new-releases:";
+        internal const string NewReleasesVersionKey = "catalog:v:new-releases";
         internal const int NewReleasesTtlMinutes = 15; // 15 minutes
 
         private const string AlbumsListPrefix = "catalog:albums:";
+        internal const string AlbumsVersionKey = "catalog:v:albums";
         internal const int AlbumsListTtlMinutes = 10; // 10 minutes
 
-        internal static string GetListGenresKey(int pageIndex, int pageSize, string? name, GenreType? type, string? orderBy, SortingDirection sortDirection)
-            => $"{GenresListPrefix}idx:{pageIndex}:sz:{pageSize}:name:{name}:type:{type}:order:{orderBy}:dir:{sortDirection}";
+        internal const int CacheVersionTtlDays = 30;
+
+        internal static string GetListGenresKey(int pageIndex, int pageSize, string? name, GenreType? type, string? orderBy, SortingDirection sortDirection, string version = "0")
+            => $"{GenresListPrefix}v:{version}:idx:{pageIndex}:sz:{pageSize}:name:{name}:type:{type}:order:{orderBy}:dir:{sortDirection}";
 
         internal static string GetArtistProfileKey(Guid artistId) => $"{ArtistProfilePrefix}{artistId}";
 
-        internal static string GetNewReleasesKey(int pageIndex, int pageSize, int? genreId, AlbumType? albumType, int? daysOld)
-            => $"{NewReleasesPrefix}idx:{pageIndex}:sz:{pageSize}:genre:{genreId}:type:{albumType}:days:{daysOld}";
+        internal static string GetNewReleasesKey(int pageIndex, int pageSize, int? genreId, AlbumType? albumType, int? daysOld, string version = "0")
+            => $"{NewReleasesPrefix}v:{version}:idx:{pageIndex}:sz:{pageSize}:genre:{genreId}:type:{albumType}:days:{daysOld}";
 
-        internal static string GetListAlbumsKey(int pageIndex, int pageSize, string? title, int? genreId, Guid? artistId, bool? isPublished, AlbumType? albumType, string? orderBy, SortingDirection sortDirection)
-            => $"{AlbumsListPrefix}idx:{pageIndex}:sz:{pageSize}:title:{title}:genre:{genreId}:artist:{artistId}:pub:{isPublished}:type:{albumType}:order:{orderBy}:dir:{sortDirection}";
+        internal static string GetListAlbumsKey(int pageIndex, int pageSize, string? title, int? genreId, Guid? artistId, bool? isPublished, AlbumType? albumType, string? orderBy, SortingDirection sortDirection, string version = "0")
+            => $"{AlbumsListPrefix}v:{version}:idx:{pageIndex}:sz:{pageSize}:title:{title}:genre:{genreId}:artist:{artistId}:pub:{isPublished}:type:{albumType}:order:{orderBy}:dir:{sortDirection}";
     }
 }

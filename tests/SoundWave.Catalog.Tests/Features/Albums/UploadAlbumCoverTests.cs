@@ -15,6 +15,7 @@ public class UploadAlbumCoverTests : CatalogIntegrationTestBase
     private readonly Mock<ILogger<UploadAlbumCoverCommandHandler>> _loggerMock = new();
     private readonly Mock<ICurrentUserService> _currentUserMock = new();
     private readonly Mock<IImageUploadService> _imageUploadServiceMock = new();
+    private readonly Mock<ICachingService> _cachingServiceMock = new();
 
     private UploadAlbumCoverCommandHandler BuildHandler()
     {
@@ -22,6 +23,7 @@ public class UploadAlbumCoverTests : CatalogIntegrationTestBase
             CreateRepository<Album>(),
             _imageUploadServiceMock.Object,
             _currentUserMock.Object,
+            _cachingServiceMock.Object,
             _loggerMock.Object);
     }
 

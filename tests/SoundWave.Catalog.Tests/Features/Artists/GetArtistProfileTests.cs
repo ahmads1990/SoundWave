@@ -233,6 +233,32 @@ public class GetArtistProfileTests : CatalogIntegrationTestBase
         result.Data!.TopTracks.Should().ContainSingle(t => t.Id == visibleTrack.Id);
     }
 
+    [Fact]
+    public async Task Handle_ShouldCapAlbumsAt20_WhenMoreThan20PublishedAlbumsExist()
+    {
+        var artist = new Artist { UserId = Guid.NewGuid(), StageName = "Prolific", Bio = "Bio" };
+        await SeedAsync(artist);
+
+        for (var i = 0; i < 25; i++)
+        {
+            var album = new Album
+            {
+                Title = $"Album {i:D2}",
+                AlbumType = AlbumType.Album,
+                IsPublished = true,
+                ReleaseDate = DateTime.UtcNow.AddDays(-i)
+            };
+            await SeedAsync(album);
+            await SeedAsync(new AlbumArtist { AlbumId = album.Id, ArtistId = artist.Id, Order = 0 });
+        }
+
+        var result = await BuildHandler().Handle(new GetArtistProfileQuery(artist.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data!.Albums.Should().HaveCount(20);
+        result.Data.Albums.First().Title.Should().Be("Album 00");
+    }
+
     #endregion
 
     #region Validator Tests

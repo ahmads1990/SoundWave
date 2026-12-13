@@ -5,6 +5,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Features.Genres.UpdateGenre;
 
@@ -13,6 +14,7 @@ namespace SoundWave.Catalog.Features.Genres.UpdateGenre;
 /// </summary>
 internal class UpdateGenreCommandHandler(
     CatalogDbContext dbContext,
+    ICachingService cachingService,
     ILogger<UpdateGenreCommandHandler> logger)
     : IRequestHandler<UpdateGenreCommand, Result<CatalogError, int>>
 {
@@ -58,6 +60,7 @@ internal class UpdateGenreCommandHandler(
         genre.Type = request.Type;
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await cachingService.InvalidateGenresAsync(cancellationToken);
         logger.LogInformation("Genre {GenreId} updated successfully to name {GenreName} and type {GenreType}", genre.Id, genre.Name, genre.Type);
     }
 

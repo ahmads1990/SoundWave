@@ -19,6 +19,7 @@ internal class EditAlbumCommandHandler(
     ICatalogRepository<Artist> artistRepository,
     ISender sender,
     ICurrentUserService currentUserService,
+    ICachingService cachingService,
     ILogger<EditAlbumCommandHandler> logger)
     : IRequestHandler<EditAlbumCommand, Result<CatalogError, Guid>>
 {
@@ -109,6 +110,7 @@ internal class EditAlbumCommandHandler(
 
         // Sync AlbumArtists — keep primary artist (Order = 0), replace featured artists
         var primaryArtist = album.AlbumArtists.FirstOrDefault(aa => aa.Order == 0);
+        var affectedArtistIds = album.AlbumArtists.Select(aa => aa.ArtistId).ToHashSet();
         album.AlbumArtists.Clear();
         if (primaryArtist is not null)
         {
@@ -121,10 +123,12 @@ internal class EditAlbumCommandHandler(
             foreach (var featuredId in request.FeaturedArtistIds.Distinct().Where(id => primaryArtist == null || id != primaryArtist.ArtistId))
             {
                 album.AlbumArtists.Add(new AlbumArtist { ArtistId = featuredId, Order = order++ });
+                affectedArtistIds.Add(featuredId);
             }
         }
 
         await albumRepository.SaveChanges(cancellationToken);
+        await cachingService.InvalidateAlbumsAndArtistsAsync(affectedArtistIds, cancellationToken);
         logger.LogInformation("Album '{AlbumTitle}' ({AlbumId}) metadata updated", album.Title, album.Id);
     }
 

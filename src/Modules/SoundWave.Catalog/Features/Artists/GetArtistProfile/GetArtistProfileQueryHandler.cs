@@ -74,12 +74,13 @@ internal class GetArtistProfileQueryHandler(
             .Select(t => new ArtistTopTrackDto(t.Id, t.Title, t.DurationSeconds, t.TrackNumber, t.PlayCount, t.LikeCount, t.AlbumId, t.Album.Title, t.Album.CoverImageUrl))
             .ToListAsync(cancellationToken);
 
-        // Published albums ordered by release date
+        // Published albums ordered by release date (capped for cache efficiency)
         var albums = await dbContext.AlbumArtists
             .AsNoTracking()
             .Where(aa => aa.ArtistId == artistId && aa.Album.IsPublished)
             .Select(aa => aa.Album)
             .OrderByDescending(al => al.ReleaseDate)
+            .Take(20)
             .Select(al => new ArtistAlbumDto(al.Id, al.Title, al.AlbumType, al.ReleaseDate, al.CoverImageUrl, al.TrackCount))
             .ToListAsync(cancellationToken);
 

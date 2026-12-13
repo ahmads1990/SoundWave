@@ -25,9 +25,10 @@ internal class ListGenresQueryHandler(
         ListGenresQuery request,
         CancellationToken cancellationToken)
     {
+        var version = await cachingService.GetAsync(Constants.Caching.GenresVersionKey, cancellationToken) ?? "0";
         var cacheKey = Constants.Caching.GetListGenresKey(
             request.PageIndex, request.PageSize, request.Name,
-            request.Type, request.OrderBy, request.SortDirection);
+            request.Type, request.OrderBy, request.SortDirection, version);
 
         var cachedData = await cachingService.GetAsync(cacheKey, cancellationToken);
         if (!string.IsNullOrEmpty(cachedData))

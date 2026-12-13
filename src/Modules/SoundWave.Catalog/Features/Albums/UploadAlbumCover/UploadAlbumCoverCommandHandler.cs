@@ -18,6 +18,7 @@ internal class UploadAlbumCoverCommandHandler(
     ICatalogRepository<Album> albumRepository,
     IImageUploadService imageUploadService,
     ICurrentUserService currentUserService,
+    ICachingService cachingService,
     ILogger<UploadAlbumCoverCommandHandler> logger)
     : IRequestHandler<UploadAlbumCoverCommand, Result<CatalogError, UploadImageResponse>>
 {
@@ -48,6 +49,7 @@ internal class UploadAlbumCoverCommandHandler(
         album.CoverImageUrl = uploadResult.Data!.StorageKey;
         albumRepository.SaveInclude(album, nameof(Album.CoverImageUrl));
         await albumRepository.SaveChanges(cancellationToken);
+        await cachingService.InvalidateAlbumsAndArtistsAsync(album.AlbumArtists.Select(aa => aa.ArtistId), cancellationToken);
 
         logger.LogInformation("Cover artwork updated successfully for album {AlbumId}", request.AlbumId);
 

@@ -14,11 +14,13 @@ public class PublishAlbumTests : CatalogIntegrationTestBase
 {
     private readonly Mock<ILogger<PublishAlbumCommandHandler>> _loggerMock = new();
     private readonly Mock<ICurrentUserService> _currentUserMock = new();
+    private readonly Mock<ICachingService> _cachingServiceMock = new();
 
     private PublishAlbumCommandHandler BuildHandler()
         => new(
             CreateRepository<Album>(),
             _currentUserMock.Object,
+            _cachingServiceMock.Object,
             _loggerMock.Object);
 
     private void SetupUser(Guid userId)
@@ -168,6 +170,9 @@ public class PublishAlbumTests : CatalogIntegrationTestBase
         var result = await BuildHandler().Handle(new PublishAlbumCommand(album.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
+        _cachingServiceMock.Verify(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        _cachingServiceMock.Verify(c => c.IncrementAsync(Constants.Caching.AlbumsVersionKey, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()), Times.Once);
+        _cachingServiceMock.Verify(c => c.IncrementAsync(Constants.Caching.NewReleasesVersionKey, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

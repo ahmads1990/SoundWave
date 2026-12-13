@@ -27,7 +27,8 @@ internal class GetNewReleasesQueryHandler(
         var pageSize = Math.Clamp(request.PageSize, 1, 50);
         var pageIndex = Math.Max(0, request.PageIndex);
 
-        var cacheKey = Constants.Caching.GetNewReleasesKey(pageIndex, pageSize, request.GenreId, request.AlbumType, request.DaysOld);
+        var version = await cachingService.GetAsync(Constants.Caching.NewReleasesVersionKey, cancellationToken) ?? "0";
+        var cacheKey = Constants.Caching.GetNewReleasesKey(pageIndex, pageSize, request.GenreId, request.AlbumType, request.DaysOld, version);
 
         var cached = await cachingService.GetAsync(cacheKey, cancellationToken);
         if (!string.IsNullOrEmpty(cached))

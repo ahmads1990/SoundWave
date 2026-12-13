@@ -5,17 +5,19 @@ using Moq;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Genres.CreateGenre;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Tests.Features.Genres;
 
 public class CreateGenreTests : CatalogIntegrationTestBase
 {
+    private readonly Mock<ICachingService> _cachingServiceMock = new();
     private readonly Mock<ILogger<CreateGenreCommandHandler>> _loggerMock = new();
     private readonly CreateGenreRequestValidator _validator = new();
 
     private CreateGenreCommandHandler BuildHandler()
     {
-        return new CreateGenreCommandHandler(DbContext, _loggerMock.Object);
+        return new CreateGenreCommandHandler(DbContext, _cachingServiceMock.Object, _loggerMock.Object);
     }
 
     #region Handler Tests

@@ -5,17 +5,19 @@ using Moq;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Features.Genres.UpdateGenre;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Tests.Features.Genres;
 
 public class UpdateGenreTests : CatalogIntegrationTestBase
 {
+    private readonly Mock<ICachingService> _cachingServiceMock = new();
     private readonly Mock<ILogger<UpdateGenreCommandHandler>> _loggerMock = new();
     private readonly UpdateGenreRequestValidator _validator = new();
 
     private UpdateGenreCommandHandler BuildHandler()
     {
-        return new UpdateGenreCommandHandler(DbContext, _loggerMock.Object);
+        return new UpdateGenreCommandHandler(DbContext, _cachingServiceMock.Object, _loggerMock.Object);
     }
 
     #region Handler Tests

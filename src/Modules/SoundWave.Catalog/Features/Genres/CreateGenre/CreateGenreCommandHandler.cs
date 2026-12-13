@@ -5,6 +5,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.SharedKernel.Common;
+using SoundWave.SharedKernel.Interfaces;
 
 namespace SoundWave.Catalog.Features.Genres.CreateGenre;
 
@@ -13,6 +14,7 @@ namespace SoundWave.Catalog.Features.Genres.CreateGenre;
 /// </summary>
 internal class CreateGenreCommandHandler(
     CatalogDbContext dbContext,
+    ICachingService cachingService,
     ILogger<CreateGenreCommandHandler> logger)
     : IRequestHandler<CreateGenreCommand, Result<CatalogError, int>>
 {
@@ -53,6 +55,7 @@ internal class CreateGenreCommandHandler(
 
         await dbContext.Genres.AddAsync(genre, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await cachingService.InvalidateGenresAsync(cancellationToken);
 
         logger.LogInformation("Genre {GenreName} ({GenreId}) created successfully", genre.Name, genre.Id);
         return genre;
