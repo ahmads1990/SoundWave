@@ -6,6 +6,11 @@ internal static class Constants
 {
     internal const string SCHEMA_NAME = "Catalog";
 
+    internal static class Jobs
+    {
+        internal const string DetectStuckProcessingTracksSection = "Jobs:DetectStuckProcessingTracks";
+    }
+
     internal static class Tags
     {
         internal const string Genres = "Genres";

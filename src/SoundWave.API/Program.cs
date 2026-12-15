@@ -157,6 +157,7 @@ else
     });
 }
 app.AddSharedKernelRecurringJobs(builder.Configuration);
+app.AddCatalogRecurringJobs(builder.Configuration);
 
 // Minimal API — module endpoints under global /api group
 var api = app.MapGroup("api");

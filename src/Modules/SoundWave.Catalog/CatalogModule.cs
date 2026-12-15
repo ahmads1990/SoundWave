@@ -1,5 +1,7 @@
 using FluentValidation;
+using Hangfire;
 using MassTransit;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -8,6 +10,7 @@ using SoundWave.Catalog.Configs;
 using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Data.Repository;
+using SoundWave.Catalog.Jobs;
 using SoundWave.Catalog.Services;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
@@ -65,9 +68,11 @@ public static class CatalogModule
         services.AddScoped(typeof(ICatalogRepository<>), typeof(CatalogRepository<>));
         services.AddScoped(typeof(ICatalogReadRepository<>), typeof(CatalogReadRepository<>));
 
-        // Audio processing configuration and transcoding service
+        // Audio processing configuration, transcoding service, and stuck-track detector job
         services.Configure<AudioProcessingConfig>(configuration.GetSection(AudioProcessingConfig.SectionName));
         services.AddScoped<IAudioTranscodingService, FFmpegAudioTranscodingService>();
+        services.Configure<DetectStuckProcessingTracksConfig>(configuration.GetSection(DetectStuckProcessingTracksConfig.SectionPath));
+        services.AddScoped<IDetectStuckProcessingTracksJob, DetectStuckProcessingTracksJob>();
 
         // Validators scanning
         services.AddValidatorsFromAssembly(Assembly, includeInternalTypes: true);
@@ -87,5 +92,21 @@ public static class CatalogModule
 
         foreach (var endpoint in endpoints)
             endpoint.Map(app);
+    }
+
+    /// <summary>
+    /// Registers Catalog recurring background jobs with Hangfire.
+    /// </summary>
+    public static IApplicationBuilder AddCatalogRecurringJobs(this IApplicationBuilder app, IConfiguration configuration)
+    {
+        var jobConfig = configuration.GetSection(DetectStuckProcessingTracksConfig.SectionPath).Get<DetectStuckProcessingTracksConfig>()
+            ?? new DetectStuckProcessingTracksConfig();
+
+        RecurringJob.AddOrUpdate<IDetectStuckProcessingTracksJob>(
+            jobConfig.JobId,
+            job => job.ExecuteAsync(CancellationToken.None),
+            jobConfig.CronExpression);
+
+        return app;
     }
 }
