@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { MainLayout } from './components/layout/MainLayout';
 import { AuthProvider } from './contexts/AuthContext';
 import { PlayerProvider } from './contexts/PlayerContext';
+import { AlbumDetailPage } from './pages/Album/AlbumDetailPage';
 import { ArtistDetailPage } from './pages/Artist/ArtistDetailPage';
 import { ForgotPasswordPage } from './pages/Auth/ForgotPasswordPage';
 import { LoginPage } from './pages/Auth/LoginPage';
@@ -16,6 +17,8 @@ import { NotFoundPage } from './pages/NotFound/NotFoundPage';
 import { PlaylistDetailPage } from './pages/Playlist/PlaylistDetailPage';
 import { ProfilePage } from './pages/Profile/ProfilePage';
 import { SearchPage } from './pages/Search/SearchPage';
+import { ArtistStudioPage } from './pages/Studio/ArtistStudioPage';
+import { ReleaseEditorPage } from './pages/Studio/ReleaseEditorPage';
 
 export const App: React.FC = () => {
   return (
@@ -31,8 +34,12 @@ export const App: React.FC = () => {
                 <Route path="/library" element={<LibraryPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
+              <Route element={<ProtectedRoute allowedRoles={['Artist']} />}>
+                <Route path="/studio" element={<ArtistStudioPage />} />
+                <Route path="/studio/releases/:albumId" element={<ReleaseEditorPage />} />
+              </Route>
               <Route path="/playlist/:id" element={<PlaylistDetailPage />} />
-              <Route path="/album/:id" element={<PlaylistDetailPage />} />
+              <Route path="/album/:id" element={<AlbumDetailPage />} />
               <Route path="/artist/:id" element={<ArtistDetailPage />} />
               <Route path="/track/:id" element={<PlaylistDetailPage />} />
             </Route>

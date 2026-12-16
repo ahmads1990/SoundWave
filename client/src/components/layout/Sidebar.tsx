@@ -1,16 +1,21 @@
 import {
   Compass,
+  Disc,
   Heart,
   Home,
   Library,
+  ListMusic,
+  Mic2,
   Plus,
   Radio,
   Search,
   Sparkles,
 } from 'lucide-react';
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { playlistService } from '../../services/playlistService';
+import { LibraryItemDto } from '../../types/catalog.types';
 import { cn } from '../../utils/cn';
 
 interface SidebarProps {
@@ -19,48 +24,44 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
   const location = useLocation();
-  const { user } = useAuth();
-  const [filter, setFilter] = useState<'all' | 'playlists' | 'artists' | 'albums'>('all');
+  const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+  const [filter, setFilter] = useState<'all' | 'playlists' | 'albums'>('all');
+  const [libraryItems, setLibraryItems] = useState<LibraryItemDto[]>([]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLibraryItems([]);
+      return;
+    }
+
+    let active = true;
+    playlistService
+      .getLibrary()
+      .then((items) => {
+        if (active) setLibraryItems(items);
+      })
+      .catch(() => {
+        if (active) setLibraryItems([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, location.pathname]);
 
   const mainNav = [
     { name: 'Home', href: '/', icon: Home },
     { name: 'Search', href: '/search', icon: Search },
     { name: 'Discover', href: '/search', icon: Compass },
+    ...(user?.role === 'Artist' ? [{ name: 'Artist Studio', href: '/studio', icon: Mic2 }] : []),
   ];
 
-  const demoPlaylists = [
-    {
-      id: 'liked-songs',
-      title: 'Liked Songs',
-      type: 'Playlist • 34 songs',
-      icon: Heart,
-      isLiked: true,
-    },
-    {
-      id: 'p1',
-      title: 'Synthwave & Cyberpunk Vibes',
-      type: 'Playlist • SoundWave',
-      imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=100&q=80',
-    },
-    {
-      id: 'p2',
-      title: 'Deep Focus & Coding Beats',
-      type: 'Playlist • SoundWave',
-      imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=100&q=80',
-    },
-    {
-      id: 'p3',
-      title: 'Late Night Lo-Fi Chill',
-      type: 'Playlist • SoundWave',
-      imageUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=100&q=80',
-    },
-    {
-      id: 'p4',
-      title: 'Top Hits 2026',
-      type: 'Playlist • SoundWave',
-      imageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&q=80',
-    },
-  ];
+  const filteredItems = libraryItems.filter((item) => {
+    if (filter === 'playlists') return item.itemType === 'Playlist' || item.itemType === 'SystemPlaylist';
+    if (filter === 'albums') return item.itemType === 'Album';
+    return true;
+  });
 
   return (
     <aside
@@ -71,8 +72,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
     >
       {/* Top Navigation Block */}
       <div className="flex flex-col gap-1 rounded-lg bg-spotify-base p-3">
-        {/* Brand Logo */}
-        <Link to="/" className="flex items-center gap-2.5 px-3 py-2 text-white font-extrabold text-lg tracking-tight">
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 px-3 py-2 text-white font-extrabold text-lg tracking-tight"
+        >
           <div className="flex items-center justify-center w-8 h-8 rounded-full bg-spotify-green text-black font-black">
             <Radio className="w-5 h-5 text-black fill-black" />
           </div>
@@ -81,7 +84,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
 
         <nav className="mt-2 flex flex-col gap-1 font-semibold text-sm">
           {mainNav.map((item) => {
-            const isActive = location.pathname === item.href;
+            const isActive =
+              item.href === '/'
+                ? location.pathname === '/'
+                : location.pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
               <Link
@@ -104,7 +110,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
 
       {/* Your Library Block */}
       <div className="flex flex-col flex-1 rounded-lg bg-spotify-base p-2 overflow-hidden">
-        {/* Library Header */}
         <div className="flex items-center justify-between px-3 py-2">
           <Link
             to="/library"
@@ -113,19 +118,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
             <Library className="w-6 h-6" />
             <span>Your Library</span>
           </Link>
-          <div className="flex items-center gap-1">
-            <button
-              title="Create playlist or folder"
-              className="p-1.5 rounded-full text-spotify-muted hover:text-white hover:bg-white/10 transition-colors"
-            >
-              <Plus className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate(isAuthenticated ? '/library?new=1' : '/login')}
+            title="Create playlist"
+            className="p-1.5 rounded-full text-spotify-muted hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <Plus className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Filter Chips */}
         <div className="flex items-center gap-2 px-3 py-2 overflow-x-auto no-scrollbar">
-          {(['all', 'playlists', 'artists', 'albums'] as const).map((tag) => (
+          {(['all', 'playlists', 'albums'] as const).map((tag) => (
             <button
               key={tag}
               onClick={() => setFilter(tag)}
@@ -141,33 +146,70 @@ export const Sidebar: React.FC<SidebarProps> = ({ className }) => {
           ))}
         </div>
 
-        {/* Playlists List */}
+        {/* Library Items */}
         <div className="flex-1 overflow-y-auto px-1 py-1 space-y-1 mt-1">
-          {demoPlaylists.map((pl) => (
-            <Link
-              key={pl.id}
-              to={`/playlist/${pl.id}`}
-              className="flex items-center gap-3 p-2 rounded-md hover:bg-white/5 transition-colors group cursor-pointer"
-            >
-              {pl.isLiked ? (
-                <div className="flex items-center justify-center w-12 h-12 rounded bg-gradient-to-br from-indigo-600 to-emerald-400 text-white shadow-sm flex-shrink-0">
-                  <Heart className="w-6 h-6 fill-white" />
-                </div>
-              ) : (
-                <img
-                  src={pl.imageUrl}
-                  alt={pl.title}
-                  className="w-12 h-12 rounded object-cover flex-shrink-0 shadow-sm"
-                />
-              )}
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-semibold text-white truncate group-hover:text-spotify-green transition-colors">
-                  {pl.title}
-                </span>
-                <span className="text-xs text-spotify-muted truncate">{pl.type}</span>
-              </div>
-            </Link>
-          ))}
+          {!isAuthenticated ? (
+            <div className="p-3 rounded-lg bg-white/5 text-xs space-y-2">
+              <p className="text-white font-semibold">Sign in to build your library</p>
+              <p className="text-spotify-muted">Save albums, like songs, and curate playlists.</p>
+              <Link
+                to="/login"
+                className="inline-block px-3 py-1.5 rounded-full bg-white text-black font-bold hover:scale-105 transition-transform"
+              >
+                Log in
+              </Link>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="p-3 text-xs text-spotify-muted">
+              No items in your library yet.
+            </div>
+          ) : (
+            filteredItems.map((item) => {
+              const isSystem = item.itemType === 'SystemPlaylist';
+              const href = isSystem
+                ? '/playlist/liked-songs'
+                : item.itemType === 'Album'
+                ? `/album/${item.id}`
+                : `/playlist/${item.id}`;
+
+              return (
+                <Link
+                  key={`${item.itemType}-${item.id}`}
+                  to={href}
+                  className="flex items-center gap-3 p-2 rounded-md hover:bg-white/5 transition-colors group cursor-pointer"
+                >
+                  {isSystem ? (
+                    <div className="flex items-center justify-center w-12 h-12 rounded bg-gradient-to-br from-indigo-600 to-emerald-400 text-white shadow-sm flex-shrink-0">
+                      <Heart className="w-6 h-6 fill-white" />
+                    </div>
+                  ) : item.coverImageUrl ? (
+                    <img
+                      src={item.coverImageUrl}
+                      alt={item.title}
+                      className="w-12 h-12 rounded object-cover flex-shrink-0 shadow-sm"
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center w-12 h-12 rounded bg-white/10 text-spotify-muted flex-shrink-0">
+                      {item.itemType === 'Album' ? (
+                        <Disc className="w-5 h-5" />
+                      ) : (
+                        <ListMusic className="w-5 h-5" />
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className="text-sm font-semibold text-white truncate group-hover:text-spotify-green transition-colors">
+                      {item.title}
+                    </span>
+                    <span className="text-xs text-spotify-muted truncate">
+                      {item.subtitle || `${item.itemType} • ${item.trackCount} songs`}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })
+          )}
         </div>
 
         {/* Artist Banner Callout if Listener */}

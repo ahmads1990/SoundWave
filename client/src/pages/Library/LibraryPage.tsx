@@ -1,17 +1,111 @@
-import { Heart, Plus } from 'lucide-react';
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  Disc,
+  Heart,
+  ListMusic,
+  Plus,
+  X,
+} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Button } from '../../components/common/Button';
+import { Input } from '../../components/common/Input';
+import { Skeleton } from '../../components/common/Skeleton';
+import { playlistService } from '../../services/playlistService';
+import {
+  LibraryItemDto,
+  PlaylistVisibility,
+  toPlaylistVisibilityValue,
+} from '../../types/catalog.types';
 import { cn } from '../../utils/cn';
 
 export const LibraryPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'playlists' | 'artists' | 'albums'>('playlists');
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [activeTab, setActiveTab] = useState<'all' | 'playlists' | 'albums'>('all');
+  const [items, setItems] = useState<LibraryItemDto[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Create Playlist modal
+  const [isCreateOpen, setIsCreateOpen] = useState(searchParams.get('new') === '1');
+  const [newTitle, setNewTitle] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newVisibility, setNewVisibility] = useState<PlaylistVisibility>('Public');
+  const [isCreating, setIsCreating] = useState(false);
+
+  const loadLibrary = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setErrorMsg(null);
+      const data = await playlistService.getLibrary();
+      setItems(data);
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to load library.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLibrary();
+  }, [loadLibrary]);
+
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      setIsCreateOpen(true);
+    }
+  }, [searchParams]);
+
+  const closeModal = () => {
+    setIsCreateOpen(false);
+    if (searchParams.has('new')) {
+      searchParams.delete('new');
+      setSearchParams(searchParams, { replace: true });
+    }
+  };
+
+  const handleCreatePlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+
+    try {
+      setIsCreating(true);
+      setErrorMsg(null);
+      const playlistId = await playlistService.createPlaylist({
+        title: newTitle.trim(),
+        description: newDescription.trim() || null,
+        visibility: toPlaylistVisibilityValue(newVisibility),
+      });
+      setNewTitle('');
+      setNewDescription('');
+      closeModal();
+      navigate(`/playlist/${playlistId}`);
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to create playlist.');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const systemLiked = items.find((i) => i.itemType === 'SystemPlaylist');
+  const playlists = items.filter((i) => i.itemType === 'Playlist');
+  const albums = items.filter((i) => i.itemType === 'Album');
+
+  const visibleItems =
+    activeTab === 'playlists'
+      ? playlists
+      : activeTab === 'albums'
+      ? albums
+      : [...playlists, ...albums];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 pb-10">
       {/* Header & Tabs */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {(['playlists', 'artists', 'albums'] as const).map((tab) => (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {(['all', 'playlists', 'albums'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -27,100 +121,147 @@ export const LibraryPage: React.FC = () => {
           ))}
         </div>
 
-        <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors">
-          <Plus className="w-4 h-4" />
-          <span>New Playlist</span>
-        </button>
+        <Button
+          type="button"
+          variant="dark"
+          size="sm"
+          onClick={() => setIsCreateOpen(true)}
+        >
+          <Plus className="w-4 h-4 mr-1.5" />
+          New Playlist
+        </Button>
       </div>
 
-      {/* Grid of Saved Items */}
-      {activeTab === 'playlists' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {/* Liked Songs Special Tile */}
-          <Link
-            to="/playlist/liked-songs"
-            className="col-span-2 bg-gradient-to-br from-indigo-700 via-indigo-900 to-emerald-800 p-5 rounded-lg flex flex-col justify-end relative group shadow-lg cursor-pointer min-h-[220px]"
-          >
-            <div className="flex flex-col gap-2">
-              <Heart className="w-8 h-8 fill-white text-white" />
-              <h3 className="text-2xl font-black text-white">Liked Songs</h3>
-              <p className="text-xs text-white/80 font-medium">34 liked songs</p>
-            </div>
-          </Link>
-
-          {[
-            {
-              id: 'p1',
-              title: 'Synthwave & Cyberpunk Vibes',
-              creator: 'SoundWave',
-              image: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&q=80',
-            },
-            {
-              id: 'p2',
-              title: 'Deep Focus & Coding Beats',
-              creator: 'SoundWave',
-              image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&q=80',
-            },
-            {
-              id: 'p3',
-              title: 'Late Night Lo-Fi Chill',
-              creator: 'SoundWave',
-              image: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&q=80',
-            },
-          ].map((pl) => (
-            <Link
-              key={pl.id}
-              to={`/playlist/${pl.id}`}
-              className="bg-spotify-card hover:bg-spotify-card-hover p-4 rounded-lg transition-colors group relative cursor-pointer flex flex-col"
-            >
-              <div className="relative mb-4 w-full aspect-square rounded-md overflow-hidden shadow-lg bg-black/40">
-                <img src={pl.image} alt={pl.title} className="w-full h-full object-cover" />
-              </div>
-              <h3 className="font-bold text-sm text-white truncate mb-1">{pl.title}</h3>
-              <p className="text-xs text-spotify-muted truncate">By {pl.creator}</p>
-            </Link>
-          ))}
+      {errorMsg && (
+        <div className="p-3.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
-      {activeTab === 'artists' && (
+      {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {[
-            { id: 'artist-1', name: 'Luna Waves', image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80' },
-            { id: 'artist-2', name: 'Solar Pulse', image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80' },
-          ].map((art) => (
-            <Link
-              key={art.id}
-              to={`/artist/${art.id}`}
-              className="bg-spotify-card hover:bg-spotify-card-hover p-4 rounded-lg transition-colors group relative cursor-pointer flex flex-col items-center"
-            >
-              <div className="relative mb-4 w-full aspect-square rounded-full overflow-hidden shadow-lg bg-black/40">
-                <img src={art.image} alt={art.name} className="w-full h-full object-cover" />
-              </div>
-              <h3 className="font-bold text-sm text-white truncate mb-1 w-full text-center">{art.name}</h3>
-              <p className="text-xs text-spotify-muted">Artist</p>
-            </Link>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-56 rounded-lg" />
           ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {(activeTab === 'all' || activeTab === 'playlists') && (
+            <Link
+              to="/playlist/liked-songs"
+              className="col-span-2 bg-gradient-to-br from-indigo-700 via-indigo-900 to-emerald-800 p-5 rounded-lg flex flex-col justify-end relative group shadow-lg cursor-pointer min-h-[220px]"
+            >
+              <div className="flex flex-col gap-2">
+                <Heart className="w-8 h-8 fill-white text-white" />
+                <h3 className="text-2xl font-black text-white">Liked Songs</h3>
+                <p className="text-xs text-white/80 font-medium">
+                  {systemLiked ? `${systemLiked.trackCount} liked songs` : 'Your liked tracks'}
+                </p>
+              </div>
+            </Link>
+          )}
+
+          {visibleItems.map((item) => {
+            const href = item.itemType === 'Album' ? `/album/${item.id}` : `/playlist/${item.id}`;
+            return (
+              <Link
+                key={`${item.itemType}-${item.id}`}
+                to={href}
+                className="bg-spotify-card hover:bg-spotify-card-hover p-4 rounded-lg transition-colors flex flex-col gap-3 group"
+              >
+                <div className="aspect-square rounded-md overflow-hidden bg-white/10 shadow-md">
+                  {item.coverImageUrl ? (
+                    <img
+                      src={item.coverImageUrl}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-spotify-muted">
+                      {item.itemType === 'Album' ? (
+                        <Disc className="w-10 h-10" />
+                      ) : (
+                        <ListMusic className="w-10 h-10" />
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-white text-sm truncate">{item.title}</h3>
+                  <p className="text-xs text-spotify-muted truncate mt-0.5">
+                    {item.subtitle || `${item.itemType} · ${item.trackCount} songs`}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
 
-      {activeTab === 'albums' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {[
-            { title: 'Neon Horizon', artist: 'Luna Waves', image: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&q=80' },
-            { title: 'Cybernetic Symphony', artist: 'Solar Pulse', image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&q=80' },
-          ].map((alb, idx) => (
-            <div
-              key={idx}
-              className="bg-spotify-card hover:bg-spotify-card-hover p-4 rounded-lg transition-colors group relative cursor-pointer flex flex-col"
-            >
-              <div className="relative mb-4 w-full aspect-square rounded-md overflow-hidden shadow-lg bg-black/40">
-                <img src={alb.image} alt={alb.title} className="w-full h-full object-cover" />
-              </div>
-              <h3 className="font-bold text-sm text-white truncate mb-1">{alb.title}</h3>
-              <p className="text-xs text-spotify-muted truncate">{alb.artist}</p>
+      {!isLoading && visibleItems.length === 0 && activeTab === 'albums' && (
+        <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center text-sm text-spotify-muted">
+          No saved albums yet. Save an album from its release page to see it here.
+        </div>
+      )}
+
+      {/* New Playlist Modal */}
+      {isCreateOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-xl bg-[#1a1a1a] border border-white/10 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-white/10">
+              <h2 className="text-lg font-bold text-white">Create Playlist</h2>
+              <button
+                onClick={closeModal}
+                className="p-1.5 rounded-full text-spotify-muted hover:text-white hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-          ))}
+
+            <form onSubmit={handleCreatePlaylist} className="p-5 space-y-4">
+              <Input
+                label="Playlist Title"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="My Awesome Mix"
+                required
+              />
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-white">Description</label>
+                <textarea
+                  rows={2}
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="Optional description..."
+                  className="w-full rounded-md bg-white/10 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-spotify-muted focus:outline-none focus:ring-2 focus:ring-spotify-green"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-white">Visibility</label>
+                <select
+                  value={newVisibility}
+                  onChange={(e) => setNewVisibility(e.target.value as PlaylistVisibility)}
+                  className="w-full rounded-md bg-white/10 border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-spotify-green"
+                >
+                  <option value="Public" className="bg-[#181818]">Public</option>
+                  <option value="Private" className="bg-[#181818]">Private</option>
+                  <option value="Collaborative" className="bg-[#181818]">Collaborative</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <Button type="button" variant="ghost" size="sm" onClick={closeModal}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" isLoading={isCreating}>
+                  Create
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

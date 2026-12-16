@@ -1,376 +1,451 @@
 import {
   AlertCircle,
   Camera,
-  CheckCircle,
+  CheckCircle2,
   Clock,
   Heart,
+  ListMusic,
   Loader2,
-  MoreHorizontal,
-  Pause,
-  Play,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
-import React, { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { usePlayer } from '../../contexts/PlayerContext';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Button } from '../../components/common/Button';
+import { Input } from '../../components/common/Input';
+import { Skeleton } from '../../components/common/Skeleton';
+import { useAuth } from '../../contexts/AuthContext';
 import { playlistService } from '../../services/playlistService';
-import { TrackDto } from '../../types/catalog.types';
+import {
+  formatDuration,
+  normalizePlaylistVisibility,
+  PlaylistDetailDto,
+  PlaylistVisibility,
+  toPlaylistVisibilityValue,
+} from '../../types/catalog.types';
 import { cn } from '../../utils/cn';
 
-const PLAYLIST_TRACKS: TrackDto[] = [
-  {
-    id: 'track-1',
-    title: 'Midnight Echoes',
-    artistId: 'artist-1',
-    artistName: 'Luna Waves',
-    albumId: 'album-1',
-    albumTitle: 'Neon Horizon',
-    coverImageUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&q=80',
-    durationSeconds: 214,
-    playCount: 1420500,
-    isExplicit: false,
-  },
-  {
-    id: 'track-2',
-    title: 'Electric Dreams',
-    artistId: 'artist-2',
-    artistName: 'Solar Pulse',
-    albumId: 'album-2',
-    albumTitle: 'Cybernetic Symphony',
-    coverImageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&q=80',
-    durationSeconds: 198,
-    playCount: 980200,
-    isExplicit: true,
-  },
-  {
-    id: 'track-3',
-    title: 'Velvet Sky',
-    artistId: 'artist-3',
-    artistName: 'Astral Drift',
-    albumId: 'album-3',
-    albumTitle: 'Starlight Memories',
-    coverImageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
-    durationSeconds: 245,
-    playCount: 2310000,
-    isExplicit: false,
-  },
-  {
-    id: 'track-4',
-    title: 'Neon Skyline',
-    artistId: 'artist-4',
-    artistName: 'Vapor Wave',
-    albumId: 'album-4',
-    albumTitle: 'Retro Future',
-    coverImageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&q=80',
-    durationSeconds: 182,
-    playCount: 540000,
-    isExplicit: false,
-  },
-  {
-    id: 'track-5',
-    title: 'Starlight Odyssey',
-    artistId: 'artist-1',
-    artistName: 'Luna Waves',
-    albumId: 'album-1',
-    albumTitle: 'Neon Horizon',
-    coverImageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
-    durationSeconds: 230,
-    playCount: 3100000,
-    isExplicit: false,
-  },
-];
-
-function formatDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-}
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const PlaylistDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { playTrack, currentTrack, isPlaying, togglePlay, isLiked, toggleLikeTrack } = usePlayer();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
 
-  const isLikedPlaylist = id === 'liked-songs';
-
-  const [coverUrl, setCoverUrl] = useState<string>(
-    'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=600&q=80'
-  );
-  const [isUploadingCover, setIsUploadingCover] = useState<boolean>(false);
+  const [playlist, setPlaylist] = useState<PlaylistDetailDto | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isTogglingLike, setIsTogglingLike] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isCurrentPlaylistPlaying =
-    isPlaying && currentTrack && PLAYLIST_TRACKS.some((t) => t.id === currentTrack.id);
+  // Edit playlist state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editVisibility, setEditVisibility] = useState<PlaylistVisibility>('Public');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  const handleMainPlay = () => {
-    if (isCurrentPlaylistPlaying) {
-      togglePlay();
-    } else {
-      playTrack(PLAYLIST_TRACKS[0], PLAYLIST_TRACKS);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+
+  const loadPlaylist = useCallback(async () => {
+    if (!id) return;
+    try {
+      setIsLoading(true);
+      setErrorMsg(null);
+      const data =
+        id === 'liked-songs'
+          ? await playlistService.getLikedSongsPlaylist()
+          : await playlistService.getPlaylist(id);
+      setPlaylist(data);
+      setEditTitle(data.title);
+      setEditDescription(data.description ?? '');
+      setEditVisibility(normalizePlaylistVisibility(data.visibility));
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Playlist not found.');
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    loadPlaylist();
+  }, [loadPlaylist]);
 
   const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || !playlist) return;
 
-    setErrorMsg(null);
-    setSuccessMsg(null);
-
-    // Validate size (< 5 MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Playlist cover image must be less than 5 MB.');
-      if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+      setErrorMsg('Invalid image type. Only JPG, PNG, and WEBP are allowed.');
       return;
     }
-
-    // Validate mime type
-    const validMimes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!validMimes.includes(file.type)) {
-      setErrorMsg('Only JPEG, PNG, or WebP images are allowed.');
-      if (fileInputRef.current) fileInputRef.current.value = '';
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      setErrorMsg('Image exceeds maximum 5 MB limit.');
       return;
     }
-
-    const prevCover = coverUrl;
-    const preview = URL.createObjectURL(file);
-    setCoverUrl(preview);
-    setIsUploadingCover(true);
 
     try {
-      const playlistIdToUpload =
-        id && id !== 'liked-songs' ? id : '3fa85f64-5717-4562-b3fc-2c963f66afa6';
-      const serverUrl = await playlistService.uploadPlaylistCover(playlistIdToUpload, file);
-      setCoverUrl(serverUrl);
-      setSuccessMsg('Playlist cover updated successfully!');
+      setIsUploadingCover(true);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+      const url = await playlistService.uploadPlaylistCover(playlist.id, file);
+      setPlaylist((prev) => (prev ? { ...prev, coverImageUrl: url } : prev));
+      setSuccessMsg('Playlist cover updated.');
     } catch (err: any) {
-      setCoverUrl(prevCover);
-      setErrorMsg(
-        err?.response?.data?.message || err?.message || 'Failed to upload playlist cover.'
-      );
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to upload playlist cover.');
     } finally {
       setIsUploadingCover(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
+  const handleToggleLike = async () => {
+    if (!playlist || !isAuthenticated || playlist.isOwner) return;
+    try {
+      setIsTogglingLike(true);
+      if (playlist.isLikedByCurrentUser) {
+        await playlistService.unlikePlaylist(playlist.id);
+        setPlaylist((prev) =>
+          prev
+            ? {
+                ...prev,
+                isLikedByCurrentUser: false,
+                followerCount: Math.max(0, prev.followerCount - 1),
+              }
+            : prev
+        );
+      } else {
+        await playlistService.likePlaylist(playlist.id);
+        setPlaylist((prev) =>
+          prev
+            ? {
+                ...prev,
+                isLikedByCurrentUser: true,
+                followerCount: prev.followerCount + 1,
+              }
+            : prev
+        );
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to update playlist like.');
+    } finally {
+      setIsTogglingLike(false);
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!playlist || !editTitle.trim()) return;
+
+    try {
+      setIsSavingEdit(true);
+      setErrorMsg(null);
+      await playlistService.editPlaylist(playlist.id, {
+        title: editTitle.trim(),
+        description: editDescription.trim() || null,
+        visibility: toPlaylistVisibilityValue(editVisibility),
+      });
+      setIsEditing(false);
+      setSuccessMsg('Playlist updated.');
+      await loadPlaylist();
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to update playlist.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleDeletePlaylist = async () => {
+    if (!playlist || playlist.isSystem) return;
+    if (!window.confirm(`Delete playlist "${playlist.title}"?`)) return;
+
+    try {
+      await playlistService.deletePlaylist(playlist.id);
+      navigate('/library');
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to delete playlist.');
+    }
+  };
+
+  const handleRemoveTrack = async (trackId: string) => {
+    if (!playlist) return;
+    try {
+      await playlistService.removeTrackFromPlaylist(playlist.id, trackId);
+      setSuccessMsg('Track removed from playlist.');
+      await loadPlaylist();
+    } catch (err: any) {
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to remove track.');
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 p-2">
+        <Skeleton className="h-60 w-full rounded-xl" />
+        <Skeleton className="h-56 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  if (!playlist) {
+    return (
+      <div className="p-6 rounded-xl bg-white/5 border border-white/10 space-y-3">
+        <div className="flex items-center gap-2 text-red-300 text-sm">
+          <AlertCircle className="w-4 h-4" />
+          <span>{errorMsg || 'Playlist not found.'}</span>
+        </div>
+        <Link to="/library" className="text-xs font-bold text-spotify-green hover:underline inline-block">
+          ← Back to Library
+        </Link>
+      </div>
+    );
+  }
+
+  const canEdit = playlist.isOwner && !playlist.isSystem;
+  const visibilityLabel = normalizePlaylistVisibility(playlist.visibility);
+
   return (
-    <div className="-mt-16 -mx-6 animate-in fade-in duration-300">
-      {/* Dynamic Hero Header */}
+    <div className="space-y-8 animate-in fade-in duration-300 pb-10">
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={handleCoverUpload}
+      />
+
+      {/* Playlist Header */}
       <div
         className={cn(
-          'p-8 pt-20 flex flex-col md:flex-row items-end gap-6 bg-gradient-to-b',
-          isLikedPlaylist
-            ? 'from-indigo-800 via-indigo-950/60 to-spotify-base'
-            : 'from-emerald-800 via-emerald-950/60 to-spotify-base'
+          'rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-end gap-6 border border-white/10',
+          playlist.isSystem
+            ? 'bg-gradient-to-b from-indigo-700/70 to-[#121212]'
+            : 'bg-gradient-to-b from-emerald-800/45 to-[#121212]'
         )}
       >
-        {/* Cover Art */}
-        <div className="w-52 h-52 rounded shadow-2xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-black/40 relative group">
-          {isLikedPlaylist ? (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-600 to-emerald-400 text-white shadow-2xl">
-              <Heart className="w-20 h-20 fill-white" />
+        <div
+          onClick={() => canEdit && coverInputRef.current?.click()}
+          className={cn(
+            'relative w-48 h-48 rounded-lg overflow-hidden bg-white/10 shadow-2xl shrink-0 group',
+            canEdit && 'cursor-pointer'
+          )}
+        >
+          {playlist.isSystem ? (
+            <div className="w-full h-full bg-gradient-to-br from-indigo-600 to-emerald-400 flex items-center justify-center">
+              <Heart className="w-20 h-20 fill-white text-white" />
             </div>
+          ) : playlist.coverImageUrl ? (
+            <img
+              src={playlist.coverImageUrl}
+              alt={playlist.title}
+              className="w-full h-full object-cover"
+            />
           ) : (
-            <>
-              <img
-                src={coverUrl}
-                alt="Playlist Cover"
-                className="w-full h-full object-cover shadow-2xl"
-              />
+            <div className="w-full h-full flex items-center justify-center text-spotify-muted">
+              <ListMusic className="w-16 h-16" />
+            </div>
+          )}
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={handleCoverUpload}
-              />
-
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploadingCover}
-                className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-xs font-bold gap-1.5 cursor-pointer disabled:opacity-100"
-              >
-                {isUploadingCover ? (
-                  <>
-                    <Loader2 className="w-6 h-6 animate-spin text-spotify-green" />
-                    <span>Uploading...</span>
-                  </>
-                ) : (
-                  <>
-                    <Camera className="w-6 h-6" />
-                    <span>Choose photo</span>
-                  </>
-                )}
-              </button>
-            </>
+          {canEdit && (
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 text-white text-xs font-bold">
+              {isUploadingCover ? (
+                <Loader2 className="w-7 h-7 animate-spin" />
+              ) : (
+                <>
+                  <Camera className="w-7 h-7" />
+                  <span>Change Cover</span>
+                </>
+              )}
+            </div>
           )}
         </div>
 
-        {/* Playlist Info */}
-        <div className="flex flex-col gap-2 min-w-0">
-          <span className="text-xs font-bold uppercase tracking-wider text-white">
-            Playlist
-          </span>
-          <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight">
-            {isLikedPlaylist ? 'Liked Songs' : 'Synthwave & Cyberpunk Vibes'}
+        <div className="space-y-3 text-center sm:text-left flex-1 min-w-0">
+          <div className="flex items-center justify-center sm:justify-start gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-white/80">
+              {playlist.isSystem ? 'System Playlist' : `${visibilityLabel} Playlist`}
+            </span>
+          </div>
+
+          <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight break-words">
+            {playlist.title}
           </h1>
-          <p className="text-sm text-spotify-muted mt-1">
-            The ultimate retro synthesizer collection for deep coding and late-night drives.
-          </p>
-          <div className="flex items-center gap-2 text-xs font-semibold text-white/90 mt-2">
-            <span className="font-bold">SoundWave</span>
-            <span>•</span>
-            <span>5 songs, about 17 min</span>
+
+          {playlist.description && (
+            <p className="text-sm text-spotify-muted max-w-2xl">{playlist.description}</p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-white/80 font-medium">
+            <span>{playlist.trackCount} {playlist.trackCount === 1 ? 'song' : 'songs'}</span>
+            <span className="text-spotify-muted">•</span>
+            <span>{formatDuration(playlist.totalDurationSeconds)}</span>
+            {!playlist.isSystem && (
+              <>
+                <span className="text-spotify-muted">•</span>
+                <span>{playlist.followerCount} likes</span>
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Content & Action Bar */}
-      <div className="p-6 space-y-6">
-        {/* Notifications */}
-        {errorMsg && (
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-red-950/80 border border-red-500/40 text-red-200 text-sm shadow-lg">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-400" />
-            <span>{errorMsg}</span>
-          </div>
+      {/* Feedback Alerts */}
+      {errorMsg && (
+        <div className="p-3.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+      {successMsg && (
+        <div className="p-3.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {/* Action Controls */}
+      <div className="flex flex-wrap items-center gap-3 px-1">
+        {isAuthenticated && !playlist.isOwner && !playlist.isSystem && (
+          <Button
+            type="button"
+            variant="dark"
+            size="sm"
+            isLoading={isTogglingLike}
+            onClick={handleToggleLike}
+          >
+            <Heart
+              className={cn(
+                'w-4 h-4 mr-1.5',
+                playlist.isLikedByCurrentUser ? 'fill-spotify-green text-spotify-green' : 'text-white'
+              )}
+            />
+            {playlist.isLikedByCurrentUser ? 'Saved' : 'Save Playlist'}
+          </Button>
         )}
 
-        {successMsg && (
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-200 text-sm shadow-lg">
-            <CheckCircle className="w-5 h-5 flex-shrink-0 text-emerald-400" />
-            <span>{successMsg}</span>
-          </div>
+        {canEdit && (
+          <>
+            <Button
+              type="button"
+              variant="dark"
+              size="sm"
+              onClick={() => setIsEditing((v) => !v)}
+            >
+              <Pencil className="w-4 h-4 mr-1.5" />
+              {isEditing ? 'Cancel Edit' : 'Edit Playlist'}
+            </Button>
+            <Button
+              type="button"
+              variant="dark"
+              size="sm"
+              onClick={() => coverInputRef.current?.click()}
+              isLoading={isUploadingCover}
+            >
+              <Camera className="w-4 h-4 mr-1.5" />
+              Upload Cover
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="border-red-500/40 text-red-300 hover:bg-red-500/15 hover:text-red-200"
+              onClick={handleDeletePlaylist}
+            >
+              <Trash2 className="w-4 h-4 mr-1.5" />
+              Delete
+            </Button>
+          </>
         )}
+      </div>
 
-        {/* Actions Bar */}
-        <div className="flex items-center gap-6">
-          <button
-            onClick={handleMainPlay}
-            className="flex items-center justify-center w-14 h-14 rounded-full bg-spotify-green hover:bg-spotify-green-hover text-black shadow-spotify-card hover:scale-105 transition-all duration-200 cursor-pointer"
-          >
-            {isCurrentPlaylistPlaying ? (
-              <Pause className="w-6 h-6 fill-black text-black" />
-            ) : (
-              <Play className="w-6 h-6 fill-black text-black ml-1" />
-            )}
-          </button>
+      {/* Inline Edit Form */}
+      {isEditing && canEdit && (
+        <form
+          onSubmit={handleSaveEdit}
+          className="rounded-xl bg-white/[0.04] border border-white/10 p-5 space-y-4 max-w-2xl"
+        >
+          <Input
+            label="Title"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            required
+          />
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-semibold text-white">Description</label>
+            <textarea
+              rows={2}
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              className="w-full rounded-md bg-white/10 border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-spotify-green"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-semibold text-white">Visibility</label>
+            <select
+              value={editVisibility}
+              onChange={(e) => setEditVisibility(e.target.value as PlaylistVisibility)}
+              className="w-full rounded-md bg-white/10 border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-spotify-green"
+            >
+              <option value="Public" className="bg-[#181818]">Public</option>
+              <option value="Private" className="bg-[#181818]">Private</option>
+              <option value="Collaborative" className="bg-[#181818]">Collaborative</option>
+            </select>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" isLoading={isSavingEdit}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      )}
 
-          <button
-            onClick={() => toggleLikeTrack('playlist-current')}
-            title="Save to Your Library"
-            className="p-2 text-spotify-muted hover:text-white transition-colors cursor-pointer"
-          >
-            <Heart className="w-8 h-8 hover:scale-105 transition-transform" />
-          </button>
-
-          <button
-            title="More options"
-            className="p-2 text-spotify-muted hover:text-white transition-colors cursor-pointer"
-          >
-            <MoreHorizontal className="w-7 h-7" />
-          </button>
+      {/* Tracklist */}
+      <div className="space-y-1">
+        <div className="grid grid-cols-12 gap-4 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-spotify-muted border-b border-white/10">
+          <div className="col-span-1 text-center">#</div>
+          <div className="col-span-6">Track ID</div>
+          <div className="col-span-3 hidden sm:block">Added</div>
+          <div className="col-span-5 sm:col-span-2 flex justify-end">
+            <Clock className="w-4 h-4" />
+          </div>
         </div>
 
-        {/* Spotify Tracklist Table */}
-        <div className="space-y-1">
-          {/* Table Header */}
-          <div className="grid grid-cols-[16px_1fr_1fr_40px] md:grid-cols-[16px_4fr_3fr_2fr_40px] gap-4 px-4 py-2 text-xs font-bold uppercase tracking-wider text-spotify-muted border-b border-white/10">
-            <span>#</span>
-            <span>Title</span>
-            <span className="hidden md:block">Album</span>
-            <span className="hidden md:block">Date added</span>
-            <div className="flex justify-end">
-              <Clock className="w-4 h-4" />
-            </div>
+        {playlist.tracks.length === 0 ? (
+          <div className="p-8 text-center text-sm text-spotify-muted">
+            This playlist does not have any tracks yet.
           </div>
-
-          {/* Table Rows */}
-          {PLAYLIST_TRACKS.map((track, idx) => {
-            const isThisPlaying = currentTrack?.id === track.id && isPlaying;
-            const isThisCurrent = currentTrack?.id === track.id;
-            const liked = isLiked(track.id);
-
-            return (
-              <div
-                key={track.id}
-                onDoubleClick={() => playTrack(track, PLAYLIST_TRACKS)}
-                className="grid grid-cols-[16px_1fr_1fr_40px] md:grid-cols-[16px_4fr_3fr_2fr_40px] gap-4 items-center px-4 py-2.5 rounded-md hover:bg-white/10 transition-colors group cursor-pointer"
-              >
-                {/* Index / Play Hover Icon */}
-                <div className="flex items-center justify-center text-sm font-medium text-spotify-muted">
-                  <span className={cn('group-hover:hidden', isThisCurrent ? 'text-spotify-green' : '')}>
-                    {idx + 1}
-                  </span>
-                  <button
-                    onClick={() =>
-                      isThisPlaying ? togglePlay() : playTrack(track, PLAYLIST_TRACKS)
-                    }
-                    className="hidden group-hover:flex items-center justify-center text-white"
-                  >
-                    {isThisPlaying ? (
-                      <Pause className="w-4 h-4 fill-white" />
-                    ) : (
-                      <Play className="w-4 h-4 fill-white ml-0.5" />
-                    )}
-                  </button>
-                </div>
-
-                {/* Title & Artist */}
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={track.coverImageUrl}
-                    alt={track.title}
-                    className="w-10 h-10 rounded object-cover flex-shrink-0"
-                  />
-                  <div className="flex flex-col min-w-0">
-                    <span
-                      className={cn(
-                        'text-sm font-semibold truncate',
-                        isThisCurrent ? 'text-spotify-green' : 'text-white'
-                      )}
-                    >
-                      {track.title}
-                    </span>
-                    <span className="text-xs text-spotify-muted hover:underline truncate">
-                      {track.artistName}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Album Name */}
-                <span className="hidden md:block text-xs text-spotify-muted hover:underline truncate">
-                  {track.albumTitle}
-                </span>
-
-                {/* Date Added */}
-                <span className="hidden md:block text-xs text-spotify-muted">
-                  2 days ago
-                </span>
-
-                {/* Duration & Like */}
-                <div className="flex items-center justify-end gap-3 text-xs text-spotify-muted">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleLikeTrack(track.id);
-                    }}
-                    className={cn(
-                      'transition-colors p-1',
-                      liked ? 'text-spotify-green' : 'opacity-0 group-hover:opacity-100 hover:text-white'
-                    )}
-                  >
-                    <Heart className={cn('w-4 h-4', liked ? 'fill-spotify-green' : '')} />
-                  </button>
-                  <span className="tabular-nums">
-                    {formatDuration(track.durationSeconds)}
-                  </span>
-                </div>
+        ) : (
+          playlist.tracks.map((item) => (
+            <div
+              key={item.id}
+              className="grid grid-cols-12 gap-4 px-4 py-2.5 rounded-md items-center hover:bg-white/10 transition-colors"
+            >
+              <div className="col-span-1 text-center text-xs text-spotify-muted">
+                {item.position}
               </div>
-            );
-          })}
-        </div>
+              <div className="col-span-6 text-sm font-medium text-white truncate font-mono">
+                {item.trackId}
+              </div>
+              <div className="col-span-3 text-xs text-spotify-muted hidden sm:block">
+                {new Date(item.createdDate).toLocaleDateString()}
+              </div>
+              <div className="col-span-5 sm:col-span-2 flex justify-end">
+                {playlist.isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveTrack(item.trackId)}
+                    className="p-1.5 rounded-full text-spotify-muted hover:text-red-400 hover:bg-red-500/10"
+                    title="Remove from playlist"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

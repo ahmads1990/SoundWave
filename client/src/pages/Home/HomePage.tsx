@@ -1,11 +1,23 @@
-import { Heart, Play } from 'lucide-react';
-import React from 'react';
+import { Disc, ListMusic, Music } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { usePlayer } from '../../contexts/PlayerContext';
-import { TrackDto } from '../../types/catalog.types';
+import { Skeleton } from '../../components/common/Skeleton';
+import { useAuth } from '../../contexts/AuthContext';
+import { catalogService } from '../../services/catalogService';
+import { playlistService } from '../../services/playlistService';
+import {
+  AlbumSummaryDto,
+  normalizeAlbumType,
+  PublicPlaylistSummaryDto,
+} from '../../types/catalog.types';
 
 export const HomePage: React.FC = () => {
-  const { playTrack } = usePlayer();
+  const { user } = useAuth();
+
+  const [newReleases, setNewReleases] = useState<AlbumSummaryDto[]>([]);
+  const [publicPlaylists, setPublicPlaylists] = useState<PublicPlaylistSummaryDto[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -14,318 +26,173 @@ export const HomePage: React.FC = () => {
     return 'Good evening';
   };
 
-  const quickPicks = [
-    {
-      id: 'quick-liked',
-      title: 'Liked Songs',
-      imageUrl: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=200&q=80',
-      isLiked: true,
-      track: {
-        id: 'track-1',
-        title: 'Midnight Echoes',
-        artistId: 'artist-1',
-        artistName: 'Luna Waves',
-        albumId: 'album-1',
-        albumTitle: 'Neon Horizon',
-        coverImageUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&q=80',
-        durationSeconds: 214,
-        playCount: 1420500,
-        isExplicit: false,
-      },
-    },
-    {
-      id: 'quick-2',
-      title: 'Synthwave & Cyberpunk Vibes',
-      imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=200&q=80',
-      track: {
-        id: 'track-2',
-        title: 'Electric Dreams',
-        artistId: 'artist-2',
-        artistName: 'Solar Pulse',
-        albumId: 'album-2',
-        albumTitle: 'Cybernetic Symphony',
-        coverImageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&q=80',
-        durationSeconds: 198,
-        playCount: 980200,
-        isExplicit: true,
-      },
-    },
-    {
-      id: 'quick-3',
-      title: 'Deep Focus Beats',
-      imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=200&q=80',
-      track: {
-        id: 'track-3',
-        title: 'Velvet Sky',
-        artistId: 'artist-3',
-        artistName: 'Astral Drift',
-        albumId: 'album-3',
-        albumTitle: 'Starlight Memories',
-        coverImageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
-        durationSeconds: 245,
-        playCount: 2310000,
-        isExplicit: false,
-      },
-    },
-    {
-      id: 'quick-4',
-      title: 'Late Night Lo-Fi',
-      imageUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=200&q=80',
-      track: {
-        id: 'track-4',
-        title: 'Neon Skyline',
-        artistId: 'artist-4',
-        artistName: 'Vapor Wave',
-        durationSeconds: 182,
-        playCount: 540000,
-        isExplicit: false,
-        coverImageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&q=80',
-      },
-    },
-    {
-      id: 'quick-5',
-      title: 'Top Hits 2026',
-      imageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80',
-      track: {
-        id: 'track-5',
-        title: 'Starlight Odyssey',
-        artistId: 'artist-1',
-        artistName: 'Luna Waves',
-        durationSeconds: 230,
-        playCount: 3100000,
-        isExplicit: false,
-        coverImageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
-      },
-    },
-    {
-      id: 'quick-6',
-      title: 'Chill Melodies',
-      imageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200&q=80',
-      track: {
-        id: 'track-6',
-        title: 'Sunset Mirage',
-        artistId: 'artist-2',
-        artistName: 'Solar Pulse',
-        durationSeconds: 205,
-        playCount: 890000,
-        isExplicit: false,
-        coverImageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&q=80',
-      },
-    },
-  ];
+  useEffect(() => {
+    let active = true;
 
-  const featuredCards = [
-    {
-      id: 'card-1',
-      title: 'Synthwave Radio',
-      description: 'With Luna Waves, Solar Pulse, Astral Drift and more',
-      imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&q=80',
-      type: 'Playlist',
-      track: quickPicks[0].track,
-    },
-    {
-      id: 'card-2',
-      title: 'Cybernetic Symphony',
-      description: 'Solar Pulse • 2026 Album',
-      imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&q=80',
-      type: 'Album',
-      track: quickPicks[1].track,
-    },
-    {
-      id: 'card-3',
-      title: 'Daily Mix 1',
-      description: 'Vapor Wave, Luna Waves, and electronic chill beats',
-      imageUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&q=80',
-      type: 'Playlist',
-      track: quickPicks[2].track,
-    },
-    {
-      id: 'card-4',
-      title: 'All Out 2020s',
-      description: 'The biggest songs of the decade so far.',
-      imageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&q=80',
-      type: 'Playlist',
-      track: quickPicks[3].track,
-    },
-    {
-      id: 'card-5',
-      title: 'Deep House Relax',
-      description: 'Smooth and relaxing deep house grooves.',
-      imageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
-      type: 'Playlist',
-      track: quickPicks[4].track,
-    },
-  ];
+    const loadHome = async () => {
+      try {
+        setIsLoading(true);
+        setErrorMsg(null);
+        const [releasesRes, playlistsRes] = await Promise.all([
+          catalogService.getNewReleases({ pageIndex: 0, pageSize: 12 }),
+          playlistService.getPublicPlaylists({ pageIndex: 0, pageSize: 10 }),
+        ]);
 
-  const popularArtists = [
-    {
-      id: 'artist-1',
-      name: 'Luna Waves',
-      role: 'Artist',
-      monthlyListeners: '1.4M monthly listeners',
-      imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80',
-    },
-    {
-      id: 'artist-2',
-      name: 'Solar Pulse',
-      role: 'Artist',
-      monthlyListeners: '980K monthly listeners',
-      imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80',
-    },
-    {
-      id: 'artist-3',
-      name: 'Astral Drift',
-      role: 'Artist',
-      monthlyListeners: '2.3M monthly listeners',
-      imageUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400&q=80',
-    },
-    {
-      id: 'artist-4',
-      name: 'Vapor Wave',
-      role: 'Artist',
-      monthlyListeners: '540K monthly listeners',
-      imageUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&q=80',
-    },
-  ];
+        if (active) {
+          setNewReleases(releasesRes.items);
+          setPublicPlaylists(playlistsRes.items);
+        }
+      } catch (err: any) {
+        if (active) {
+          setErrorMsg(err?.response?.data?.message || err?.message || 'Unable to load catalog right now.');
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
 
-  const handlePlayCard = (e: React.MouseEvent, track: TrackDto) => {
-    e.preventDefault();
-    e.stopPropagation();
-    playTrack(track);
-  };
+    loadHome();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Top Header Greeting */}
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-white mb-4">
-          {getGreeting()}
-        </h1>
-
-        {/* 6-Pack Quick Play Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {quickPicks.map((pick) => (
-            <Link
-              key={pick.id}
-              to={`/playlist/${pick.id}`}
-              className="flex items-center gap-4 bg-white/5 hover:bg-white/15 rounded-md overflow-hidden transition-colors group relative cursor-pointer pr-4"
-            >
-              {pick.isLiked ? (
-                <div className="flex items-center justify-center w-20 h-20 bg-gradient-to-br from-indigo-600 to-emerald-400 text-white flex-shrink-0 shadow-md">
-                  <Heart className="w-8 h-8 fill-white" />
-                </div>
-              ) : (
-                <img
-                  src={pick.imageUrl}
-                  alt={pick.title}
-                  className="w-20 h-20 object-cover flex-shrink-0 shadow-md"
-                />
-              )}
-              <span className="font-bold text-sm text-white line-clamp-2 flex-1">
-                {pick.title}
-              </span>
-
-              {/* Floating Green Play Button */}
-              <button
-                onClick={(e) => handlePlayCard(e, pick.track)}
-                className="flex items-center justify-center w-12 h-12 rounded-full bg-spotify-green text-black shadow-spotify-card opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-200 hover:bg-spotify-green-hover flex-shrink-0"
-              >
-                <Play className="w-5 h-5 fill-black text-black ml-0.5" />
-              </button>
-            </Link>
-          ))}
+    <div className="space-y-8 animate-in fade-in duration-300 pb-10">
+      {/* Greeting Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-white tracking-tight">
+            {getGreeting()}
+            {user?.userName ? `, ${user.userName}` : ''}
+          </h1>
+          <p className="text-sm text-spotify-muted mt-1">
+            Explore fresh releases and community playlists across SoundWave.
+          </p>
         </div>
+
+        {user?.role === 'Artist' && (
+          <Link
+            to="/studio"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-spotify-green text-black font-bold text-xs hover:scale-105 transition-transform"
+          >
+            Open Artist Studio
+          </Link>
+        )}
       </div>
 
-      {/* Made For You Carousel Grid */}
+      {errorMsg && (
+        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-200">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* New Releases */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight text-white hover:underline cursor-pointer">
-            Made For You
-          </h2>
-          <span className="text-xs font-bold text-spotify-muted hover:underline cursor-pointer uppercase tracking-wider">
-            Show all
-          </span>
+          <h2 className="text-2xl font-bold text-white">New Releases</h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {featuredCards.map((card) => (
-            <div
-              key={card.id}
-              className="bg-spotify-card hover:bg-spotify-card-hover p-4 rounded-lg transition-colors group relative cursor-pointer flex flex-col"
-            >
-              <div className="relative mb-4 w-full aspect-square rounded-md overflow-hidden shadow-lg bg-black/40">
-                <img
-                  src={card.imageUrl}
-                  alt={card.title}
-                  className="w-full h-full object-cover"
-                />
-                {/* Floating Spotify Play Button */}
-                <button
-                  onClick={(e) => handlePlayCard(e, card.track)}
-                  className="absolute bottom-2 right-2 flex items-center justify-center w-12 h-12 rounded-full bg-spotify-green text-black shadow-spotify-card opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-105 transition-all duration-200 hover:bg-spotify-green-hover"
+        {isLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-56 rounded-lg" />
+            ))}
+          </div>
+        ) : newReleases.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center space-y-2">
+            <Disc className="w-8 h-8 text-spotify-muted mx-auto" />
+            <p className="text-sm text-spotify-muted">
+              No published releases yet. Published albums, EPs, and singles will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {newReleases.map((album) => {
+              const primaryArtist = album.artists[0];
+              return (
+                <Link
+                  key={album.id}
+                  to={`/album/${album.id}`}
+                  className="bg-spotify-card hover:bg-spotify-card-hover p-3.5 rounded-lg transition-all duration-200 group flex flex-col gap-3"
                 >
-                  <Play className="w-5 h-5 fill-black text-black ml-0.5" />
-                </button>
-              </div>
-
-              <h3 className="font-bold text-sm text-white truncate mb-1">
-                {card.title}
-              </h3>
-              <p className="text-xs text-spotify-muted line-clamp-2 leading-relaxed">
-                {card.description}
-              </p>
-            </div>
-          ))}
-        </div>
+                  <div className="aspect-square rounded-md overflow-hidden bg-white/10 shadow-md">
+                    {album.coverImageUrl ? (
+                      <img
+                        src={album.coverImageUrl}
+                        alt={album.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-spotify-muted">
+                        <Music className="w-9 h-9" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-sm text-white truncate">{album.title}</h3>
+                    <p className="text-xs text-spotify-muted truncate mt-0.5">
+                      {primaryArtist ? primaryArtist.stageName : 'Unknown Artist'} ·{' '}
+                      {normalizeAlbumType(album.albumType)}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* Popular Artists Section */}
+      {/* Public Playlists */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight text-white hover:underline cursor-pointer">
-            Popular Artists
-          </h2>
-          <span className="text-xs font-bold text-spotify-muted hover:underline cursor-pointer uppercase tracking-wider">
-            Show all
-          </span>
+          <h2 className="text-2xl font-bold text-white">Public Playlists</h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4">
-          {popularArtists.map((artist) => (
-            <Link
-              key={artist.id}
-              to={`/artist/${artist.id}`}
-              className="bg-spotify-card hover:bg-spotify-card-hover p-4 rounded-lg transition-colors group relative cursor-pointer flex flex-col items-start"
-            >
-              <div className="relative mb-4 w-full aspect-square rounded-full overflow-hidden shadow-lg bg-black/40">
-                <img
-                  src={artist.imageUrl}
-                  alt={artist.name}
-                  className="w-full h-full object-cover"
-                />
-                {/* Floating Spotify Play Button */}
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    playTrack(quickPicks[0].track);
-                  }}
-                  className="absolute bottom-2 right-2 flex items-center justify-center w-12 h-12 rounded-full bg-spotify-green text-black shadow-spotify-card opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-105 transition-all duration-200 hover:bg-spotify-green-hover"
-                >
-                  <Play className="w-5 h-5 fill-black text-black ml-0.5" />
-                </button>
-              </div>
-
-              <h3 className="font-bold text-base text-white truncate mb-1 w-full">
-                {artist.name}
-              </h3>
-              <p className="text-xs text-spotify-muted truncate w-full">
-                {artist.monthlyListeners}
-              </p>
-            </Link>
-          ))}
-        </div>
+        {isLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-56 rounded-lg" />
+            ))}
+          </div>
+        ) : publicPlaylists.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center space-y-2">
+            <ListMusic className="w-8 h-8 text-spotify-muted mx-auto" />
+            <p className="text-sm text-spotify-muted">
+              No public playlists available yet. Create a public playlist from your library to share it here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {publicPlaylists.map((pl) => (
+              <Link
+                key={pl.id}
+                to={`/playlist/${pl.id}`}
+                className="bg-spotify-card hover:bg-spotify-card-hover p-3.5 rounded-lg transition-all duration-200 group flex flex-col gap-3"
+              >
+                <div className="aspect-square rounded-md overflow-hidden bg-white/10 shadow-md">
+                  {pl.coverImageUrl ? (
+                    <img
+                      src={pl.coverImageUrl}
+                      alt={pl.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-spotify-muted">
+                      <ListMusic className="w-9 h-9" />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm text-white truncate">{pl.title}</h3>
+                  <p className="text-xs text-spotify-muted truncate mt-0.5">
+                    {pl.trackCount} {pl.trackCount === 1 ? 'song' : 'songs'} · {pl.followerCount} likes
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
