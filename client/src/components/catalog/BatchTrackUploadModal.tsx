@@ -30,6 +30,7 @@ interface TrackUploadQueueItem {
   extension: string;
   /** Content type sent both when signing the URL and when uploading — they must match */
   contentType: string;
+  isExplicit: boolean;
   /** Set once the track is registered server-side; failed uploads are retried against it */
   trackId?: string;
   status: 'idle' | 'creating' | 'uploading' | 'completed' | 'error';
@@ -138,6 +139,7 @@ export const BatchTrackUploadModal: React.FC<BatchTrackUploadModalProps> = ({
         sizeBytes: file.size,
         extension: ext.replace('.', '').toUpperCase(),
         contentType: resolveContentType(file, ext),
+        isExplicit: false,
         status: 'idle',
         progress: 0,
       });
@@ -228,6 +230,7 @@ export const BatchTrackUploadModal: React.FC<BatchTrackUploadModalProps> = ({
             fileName: item.file.name,
             fileSizeBytes: item.sizeBytes,
             contentType: item.contentType,
+            isExplicit: item.isExplicit,
           }));
 
           const batchResult = await catalogService.batchCreateTracks(albumId, { tracks: batchRequest });
@@ -462,6 +465,21 @@ export const BatchTrackUploadModal: React.FC<BatchTrackUploadModalProps> = ({
                           </span>
                           <span>{formatBytes(item.sizeBytes)}</span>
                           <span className="truncate max-w-[200px]">({item.file.name})</span>
+                          {!isProcessing && !allCompleted && !item.trackId ? (
+                            <label className="inline-flex items-center gap-1 ml-2 cursor-pointer text-white/80 hover:text-white">
+                              <input
+                                type="checkbox"
+                                checked={item.isExplicit}
+                                onChange={(e) => updateItem(item.id, { isExplicit: e.target.checked })}
+                                className="rounded border-white/20 bg-black/40 text-spotify-green focus:ring-0"
+                              />
+                              <span>Explicit</span>
+                            </label>
+                          ) : item.isExplicit ? (
+                            <span className="px-1 py-0.2 rounded bg-white/20 text-[10px] font-bold text-white">
+                              E
+                            </span>
+                          ) : null}
                         </div>
                       </div>
 
