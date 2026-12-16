@@ -11,5 +11,6 @@ internal record UpdateTrackCommand(
     Guid TrackId,
     string Title,
     List<int>? GenreIds,
-    List<Guid>? FeaturedArtistIds)
+    List<Guid>? FeaturedArtistIds,
+    bool IsExplicit = false)
     : IRequest<Result<CatalogError, Guid>>;

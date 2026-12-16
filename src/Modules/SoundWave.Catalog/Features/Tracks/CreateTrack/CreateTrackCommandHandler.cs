@@ -124,6 +124,7 @@ internal class CreateTrackCommandHandler(
             AlbumId = request.AlbumId,
             Title = request.Title,
             TrackNumber = nextTrackNumber,
+            IsExplicit = request.IsExplicit,
             PlayCount = 0,
             LikeCount = 0
         };

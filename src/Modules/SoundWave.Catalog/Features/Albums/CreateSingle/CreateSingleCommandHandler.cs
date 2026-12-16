@@ -49,7 +49,8 @@ internal class CreateSingleCommandHandler(
             AlbumId: albumId,
             Title: request.Title,
             GenreIds: request.GenreIds,
-            FeaturedArtistIds: request.FeaturedArtistIds);
+            FeaturedArtistIds: request.FeaturedArtistIds,
+            IsExplicit: request.IsExplicit);
 
         var trackResult = await sender.Send(createTrackCommand, cancellationToken);
         if (!trackResult.IsSuccess)

@@ -43,7 +43,8 @@ internal class CreateTrackCommandEndpoint : IEndpoint
             albumId,
             request.Title,
             request.GenreIds,
-            request.FeaturedArtistIds);
+            request.FeaturedArtistIds,
+            request.IsExplicit);
 
         var result = await sender.Send(command, ct);
 

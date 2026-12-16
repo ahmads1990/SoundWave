@@ -92,6 +92,7 @@ internal class UpdateTrackCommandHandler(
             .FirstAsync(t => t.Id == request.TrackId, cancellationToken);
 
         track.Title = request.Title;
+        track.IsExplicit = request.IsExplicit;
 
         // Sync TrackGenres
         track.TrackGenres.Clear();

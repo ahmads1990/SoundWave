@@ -48,7 +48,8 @@ internal class BatchCreateTracksCommandEndpoint : IEndpoint
                 t.FileSizeBytes,
                 t.ContentType,
                 t.GenreIds,
-                t.FeaturedArtistIds)).ToList());
+                t.FeaturedArtistIds,
+                t.IsExplicit)).ToList());
 
         var result = await sender.Send(command, ct);
 

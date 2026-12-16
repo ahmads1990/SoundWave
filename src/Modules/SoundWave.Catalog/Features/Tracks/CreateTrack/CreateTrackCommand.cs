@@ -11,5 +11,6 @@ public record CreateTrackCommand(
     Guid AlbumId,
     string Title,
     List<int>? GenreIds = null,
-    List<Guid>? FeaturedArtistIds = null)
+    List<Guid>? FeaturedArtistIds = null,
+    bool IsExplicit = false)
     : IRequest<Result<CatalogError, CreateTrackResponse>>;

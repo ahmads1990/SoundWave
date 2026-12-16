@@ -12,6 +12,7 @@ internal class Track : BaseEntity
 
     public int DurationSeconds { get; set; }
     public int TrackNumber { get; set; }
+    public bool IsExplicit { get; set; }
 
     /// <summary>
     /// Denormalized play count. Authoritative value lives in Redis and is periodically

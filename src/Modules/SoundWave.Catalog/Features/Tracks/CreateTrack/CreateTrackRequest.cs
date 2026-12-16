@@ -6,4 +6,5 @@ namespace SoundWave.Catalog.Features.Tracks.CreateTrack;
 public record CreateTrackRequest(
     string Title,
     List<int>? GenreIds = null,
-    List<Guid>? FeaturedArtistIds = null);
+    List<Guid>? FeaturedArtistIds = null,
+    bool IsExplicit = false);

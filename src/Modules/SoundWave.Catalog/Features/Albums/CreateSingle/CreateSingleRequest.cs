@@ -9,5 +9,6 @@ public record CreateSingleRequest(
     string? CoverImageUrl = null,
     string? Description = null,
     List<int>? GenreIds = null,
-    List<Guid>? FeaturedArtistIds = null
+    List<Guid>? FeaturedArtistIds = null,
+    bool IsExplicit = false
 );

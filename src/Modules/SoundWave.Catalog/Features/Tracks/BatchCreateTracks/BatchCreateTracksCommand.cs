@@ -13,7 +13,8 @@ public record BatchTrackItem(
     long FileSizeBytes,
     string? ContentType = null,
     IReadOnlyList<int>? GenreIds = null,
-    IReadOnlyList<Guid>? FeaturedArtistIds = null);
+    IReadOnlyList<Guid>? FeaturedArtistIds = null,
+    bool IsExplicit = false);
 
 /// <summary>
 /// Command to create multiple tracks for an unpublished album in a single database transaction

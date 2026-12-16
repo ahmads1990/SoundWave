@@ -15,4 +15,5 @@ public record BatchTrackItemRequest(
     long FileSizeBytes,
     string? ContentType = null,
     IReadOnlyList<int>? GenreIds = null,
-    IReadOnlyList<Guid>? FeaturedArtistIds = null);
+    IReadOnlyList<Guid>? FeaturedArtistIds = null,
+    bool IsExplicit = false);

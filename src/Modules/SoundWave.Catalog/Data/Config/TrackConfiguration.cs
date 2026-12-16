@@ -15,6 +15,10 @@ internal class TrackConfiguration : IEntityTypeConfiguration<Track>
             .IsRequired()
             .HasMaxLength(200);
 
+        builder.Property(t => t.IsExplicit)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         builder.HasIndex(t => new { t.AlbumId, t.TrackNumber })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");

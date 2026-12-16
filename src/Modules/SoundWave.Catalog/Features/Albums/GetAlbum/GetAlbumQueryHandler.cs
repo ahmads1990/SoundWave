@@ -44,6 +44,7 @@ internal class GetAlbumQueryHandler(
                         t.Title,
                         t.DurationSeconds,
                         t.TrackNumber,
+                        t.IsExplicit,
                         t.PlayCount,
                         t.LikeCount,
                         t.TrackFile != null ? t.TrackFile.Status : (FileStatus?)null,

@@ -5,6 +5,7 @@ internal record ArtistTopTrackDto(
     string Title,
     int DurationSeconds,
     int TrackNumber,
+    bool IsExplicit,
     long PlayCount,
     int LikeCount,
     Guid AlbumId,

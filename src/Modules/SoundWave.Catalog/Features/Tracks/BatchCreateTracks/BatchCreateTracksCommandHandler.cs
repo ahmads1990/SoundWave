@@ -218,6 +218,7 @@ internal class BatchCreateTracksCommandHandler(
                 AlbumId = request.AlbumId,
                 Title = item.Title,
                 TrackNumber = trackNumber,
+                IsExplicit = item.IsExplicit,
                 PlayCount = 0,
                 LikeCount = 0
             };

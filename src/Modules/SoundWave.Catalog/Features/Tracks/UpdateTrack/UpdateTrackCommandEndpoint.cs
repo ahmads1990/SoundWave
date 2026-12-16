@@ -42,7 +42,8 @@ internal class UpdateTrackCommandEndpoint : IEndpoint
             trackId,
             request.Title,
             request.GenreIds,
-            request.FeaturedArtistIds);
+            request.FeaturedArtistIds,
+            request.IsExplicit);
 
         var result = await sender.Send(command, ct);
 

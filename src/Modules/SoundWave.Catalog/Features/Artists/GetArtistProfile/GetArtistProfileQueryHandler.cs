@@ -71,7 +71,7 @@ internal class GetArtistProfileQueryHandler(
             .Select(ta => ta.Track)
             .OrderByDescending(t => t.PlayCount)
             .Take(10)
-            .Select(t => new ArtistTopTrackDto(t.Id, t.Title, t.DurationSeconds, t.TrackNumber, t.PlayCount, t.LikeCount, t.AlbumId, t.Album.Title, t.Album.CoverImageUrl))
+            .Select(t => new ArtistTopTrackDto(t.Id, t.Title, t.DurationSeconds, t.TrackNumber, t.IsExplicit, t.PlayCount, t.LikeCount, t.AlbumId, t.Album.Title, t.Album.CoverImageUrl))
             .ToListAsync(cancellationToken);
 
         // Published albums ordered by release date (capped for cache efficiency)

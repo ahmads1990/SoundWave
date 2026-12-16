@@ -9,6 +9,7 @@ internal record AlbumTrackDto(
     string Title,
     int DurationSeconds,
     int TrackNumber,
+    bool IsExplicit,
     long PlayCount,
     int LikeCount,
     FileStatus? FileStatus,
