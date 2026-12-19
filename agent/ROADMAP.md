@@ -431,6 +431,16 @@ RustFS S3 Bucket: soundwave-storage/
 - [ ] Empty states
 - [ ] Toast notifications for async actions (upload submitted, track processing complete, etc.)
 
+#### Remaining Frontend De-Mocking & Dead UI Cleanup
+- [ ] **`client/src/contexts/PlayerContext.tsx`:** Remove `DEMO_TRACKS` (`Midnight Echoes` / `Luna Waves`, `Electric Dreams` / `Solar Pulse`, `Velvet Sky` / `Astral Drift` + Unsplash covers), initialize `currentTrack = null` and `queue = []`, and wire `toggleLikeTrack` to `playlistService.likeTrack` / `unlikeTrack` (currently in-memory only).
+- [ ] **`client/src/pages/Search/SearchPage.tsx`:** Remove `DEFAULT_GENRE_TILES` (12 hardcoded genres + Unsplash fallback URLs) and hardcoded `?q=` search results (`Luna Waves` / `Echoes of the Night Vol. 1–4`); wire interim real search against `catalogService.listAlbums`, `playlistService.getPublicPlaylists`, and `catalogService.getGenres` until Phase 5 ElasticSearch.
+- [ ] **`client/src/pages/Auth/RegisterPage.tsx`:** Replace hardcoded 10-item `COUNTRY_OPTIONS` list with a real `GET /v1/auth/countries` endpoint in `SoundWave.Identity`.
+- [ ] **`client/src/components/layout/TopBar.tsx`:** Fix `"Artist Studio"` link (`/profile` → `/studio`), remove duplicate `"Settings"` link to `/profile`, and hide/disable unimplemented `Bell` notifications button until Phase 3 Social notifications exist.
+- [ ] **`client/src/components/layout/PlayerBar.tsx` & `client/src/App.tsx`:** Fix track title link (`/track/${currentTrack.id}` currently routes to `PlaylistDetailPage` in `App.tsx`) to navigate to `/album/${currentTrack.albumId}` when present, and hide/remove non-functional auxiliary buttons (`Lyrics`, `Queue`, `Connect to a device`, `Full screen`) until wired in Phase 2.6+.
+- [ ] **`client/src/pages/Profile/ProfilePage.tsx`:** Replace static marketing labels (`"Verified Account"`, `"HiFi Lossless Audio"`, `"RustFS / S3 Compatible"`) with real user/account fields or remove static cards.
+- [ ] **`client/src/pages/Auth/LoginPage.tsx` *(dev-only)*:** Decide whether to keep or remove `DEMO_ACCOUNTS` quick-fill buttons (already stripped in production via `import.meta.env.DEV`).
+- [ ] **`client/src/pages/Playlist/PlaylistDetailPage.tsx` *(cross-module hydration)*:** Hydrate playlist/liked track rows with real title, artist, cover, and duration from `Catalog` (currently renders raw `trackId` GUIDs because `PlaylistDetailDto` only stores `TrackId`/`Position`).
+
 ### 6.5 — Production Object Storage & CDN Hardening
 - [ ] Swap RustFS endpoint configuration to AWS S3 or Cloudflare R2 in production `appsettings.json` (zero code changes due to `AWSSDK.S3` & `IFileStorage`)
 - [ ] Configure CloudFront / Cloudflare CDN edge caching for HLS audio segments and images
