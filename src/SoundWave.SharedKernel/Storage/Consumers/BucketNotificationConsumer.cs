@@ -37,8 +37,9 @@ public class BucketNotificationConsumer : IConsumer<BucketNotification>
 
         if (message.Records.Count == 0) return;
 
-        foreach (var record in message.Records)
+        foreach (var envelope in message.Records)
         {
+            var record = envelope.Data ?? envelope;
             var rawKey = record.Storage?.Object?.Key;
             if (string.IsNullOrWhiteSpace(rawKey)) continue;
 

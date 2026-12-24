@@ -6,6 +6,7 @@ using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Storage.Consumers;
 using SoundWave.SharedKernel.Storage.Events;
 using SoundWave.SharedKernel.Storage;
+using System.Text.Json;
 
 namespace SoundWave.SharedKernel.Tests.Storage;
 
@@ -57,6 +58,25 @@ public class BucketNotificationConsumerTests
             .ReturnsAsync(true);
 
         return metadata;
+    }
+
+    /// <summary>
+    /// RustFS puts the S3 record inside <c>data</c>, unlike AWS. Payload trimmed from a real RustFS 1.0.0 event.
+    /// </summary>
+    [Fact]
+    public async Task Consume_ShouldReadRecordNestedInData_WhenSentByRustFs()
+    {
+        const string json = """
+            {"EventName":"s3:ObjectCreated:Put","Records":[{"event_name":"s3:ObjectCreated:Put","data":{
+              "eventName":"s3:ObjectCreated:Put",
+              "s3":{"object":{"key":"audio%2Fraw%2Ftrack%2Ffile.mp3","size":2048,"eTag":"etag-1"}}}}]}
+            """;
+        _contextMock.Setup(c => c.Message).Returns(JsonSerializer.Deserialize<BucketNotification>(json)!);
+        var metadata = SetupExistingMetadata(FileStatus.PendingUpload);
+
+        await BuildConsumer().Consume(_contextMock.Object);
+
+        metadata.Status.Should().Be(FileStatus.PendingValidation);
     }
 
     [Fact]

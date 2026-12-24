@@ -8,7 +8,7 @@ public interface IObjectStorageService
 {
     /// <summary>
     /// Generates a presigned PUT URL allowing clients to stream uploads directly to S3 without routing payload bytes through the API.
-    /// Signs <c>file-id</c> and optional custom metadata as required S3 metadata headers (<c>x-amz-meta-*</c>).
+    /// Custom <paramref name="metadata"/> is signed, so the uploader must send each entry as an <c>x-amz-meta-*</c> header.
     /// </summary>
     /// <param name="fileId">The unique SQL file identifier associated with this upload.</param>
     /// <param name="key">The destination S3 object key.</param>

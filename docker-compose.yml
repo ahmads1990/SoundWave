@@ -51,6 +51,8 @@ services:
     environment:
       RUSTFS_ACCESS_KEY: rustfsadmin
       RUSTFS_SECRET_KEY: rustfsadmin
+      # Lets the frontend upload straight to storage from the browser
+      RUSTFS_CORS_ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:5173"
       # Master switch for bucket notifications
       RUSTFS_NOTIFY_ENABLE: "true"
       RUSTFS_NOTIFY_REDIS_QUEUE_DIR_PRIMARY: "/tmp/events/redis"

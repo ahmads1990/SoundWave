@@ -20,6 +20,12 @@ public class BucketNotification
 /// </summary>
 public class BucketNotificationRecord
 {
+    /// <summary>
+    /// The actual S3 record when the provider wraps it (RustFS does); null for plain S3 events.
+    /// </summary>
+    [JsonPropertyName("data")]
+    public BucketNotificationRecord? Data { get; set; }
+
     /// <summary>Event schema version.</summary>
     [JsonPropertyName("eventVersion")]
     public string? EventVersion { get; set; }

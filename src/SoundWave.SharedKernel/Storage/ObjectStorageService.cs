@@ -16,6 +16,13 @@ public class ObjectStorageService : IObjectStorageService
     private readonly ILogger<ObjectStorageService> _logger;
 
     /// <summary>
+    /// Scheme for presigned URLs, taken from the storage service URL.
+    /// The AWS SDK otherwise always signs <c>https</c>, which breaks plain-HTTP local storage.
+    /// </summary>
+    private Protocol PresignedUrlProtocol =>
+        _config.ServiceUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ObjectStorageService"/> class.
     /// </summary>
     /// <param name="storageClient">The AWS S3 client instance.</param>
@@ -47,6 +54,7 @@ public class ObjectStorageService : IObjectStorageService
             BucketName = _config.BucketName,
             Key = key,
             Verb = HttpVerb.PUT,
+            Protocol = PresignedUrlProtocol,
             Expires = DateTime.UtcNow.Add(expiry)
         };
 
@@ -55,9 +63,7 @@ public class ObjectStorageService : IObjectStorageService
             preSignedUrlRequest.ContentType = contentType;
         }
 
-        // Attach mandatory file-id metadata to S3 object
-        preSignedUrlRequest.Metadata["file-id"] = fileId.ToString();
-
+        // Signed metadata becomes a header the uploader must send, so only add what the caller asked for
         if (metadata != null)
         {
             foreach (var (metaKey, metaValue) in metadata)
@@ -83,6 +89,7 @@ public class ObjectStorageService : IObjectStorageService
             BucketName = _config.BucketName,
             Key = key,
             Verb = HttpVerb.GET,
+            Protocol = PresignedUrlProtocol,
             Expires = DateTime.UtcNow.Add(expiry)
         };
 

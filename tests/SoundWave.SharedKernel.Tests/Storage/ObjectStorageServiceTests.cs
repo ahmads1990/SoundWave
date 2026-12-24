@@ -25,6 +25,25 @@ public class ObjectStorageServiceTests
             }),
             Mock.Of<ILogger<ObjectStorageService>>());
 
+    /// <summary>
+    /// Presigned links must use the same scheme as the storage server, or uploads cannot connect.
+    /// </summary>
+    [Theory]
+    [InlineData("http://localhost:9000", Protocol.HTTP)]
+    [InlineData("https://s3.example.com", Protocol.HTTPS)]
+    public async Task PresignedUrls_ShouldUseServiceUrlScheme(string serviceUrl, Protocol expected)
+    {
+        var requests = new List<GetPreSignedUrlRequest>();
+        _s3Mock.Setup(s => s.GetPreSignedURL(Capture.In(requests))).Returns("url");
+        var service = BuildService(new ObjectStorageConfig { BucketName = "b", ServiceUrl = serviceUrl });
+
+        await service.GenerateUploadUrlAsync(Guid.NewGuid(), "k", TimeSpan.FromMinutes(5));
+        await service.GenerateDownloadUrlAsync("k", TimeSpan.FromMinutes(5));
+
+        requests.Should().HaveCount(2).And.OnlyContain(r => r.Protocol == expected);
+        requests[0].Metadata.Count.Should().Be(0, "the browser sends no x-amz-meta headers");
+    }
+
     [Fact]
     public async Task ExistsAsync_ShouldReturnTrue_WhenObjectExists()
     {
