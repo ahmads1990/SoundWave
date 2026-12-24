@@ -22,7 +22,6 @@ public class TrackFileValidatorConsumerTests : CatalogIntegrationTestBase
     private readonly Mock<IObjectStorageService> _storageServiceMock = new();
     private readonly Mock<IAudioTranscodingService> _transcodingServiceMock = new();
     private readonly FileMetadataValidator _validator;
-    private readonly string _tempDir;
 
     public TrackFileValidatorConsumerTests()
     {
@@ -32,25 +31,16 @@ public class TrackFileValidatorConsumerTests : CatalogIntegrationTestBase
         }.Build();
 
         _validator = new FileMetadataValidator(inspector);
-        _tempDir = Path.Combine(Path.GetTempPath(), $"sw-test-{Guid.NewGuid():N}");
-    }
-
-    public override async Task DisposeAsync()
-    {
-        if (Directory.Exists(_tempDir))
-            Directory.Delete(_tempDir, recursive: true);
-
-        await base.DisposeAsync();
     }
 
     private TrackFileValidatorConsumer BuildConsumer()
         => new(
-            DbContext,
             _fileMetadataRepoMock.Object,
             _storageServiceMock.Object,
             _validator,
             _transcodingServiceMock.Object,
-            Options.Create(new AudioProcessingConfig { TempDirectory = _tempDir, MaxUploadConcurrency = 2 }),
+            new TrackProcessingState(DbContext, _fileMetadataRepoMock.Object, Mock.Of<ILogger<TrackProcessingState>>()),
+            Options.Create(new AudioProcessingConfig { MaxUploadConcurrency = 2 }),
             Mock.Of<ILogger<TrackFileValidatorConsumer>>());
 
     private static Mock<ConsumeContext<TrackReadyForValidationEvent>> BuildContext(Guid fileId, string storageKey)
@@ -120,7 +110,7 @@ public class TrackFileValidatorConsumerTests : CatalogIntegrationTestBase
     }
 
     [Fact]
-    public async Task Consume_ShouldSkipWithoutFailingNewerUpload_WhenTrackFileWasSuperseded()
+    public async Task Consume_ShouldFailOldFileOnly_WhenTrackFileWasSuperseded()
     {
         var newerFileId = Guid.CreateVersion7();
         var oldFileId = Guid.CreateVersion7();
@@ -135,7 +125,7 @@ public class TrackFileValidatorConsumerTests : CatalogIntegrationTestBase
 
         await BuildConsumer().Consume(BuildContext(oldFileId, oldKey).Object);
 
-        oldMeta.Status.Should().Be(FileStatus.PendingValidation);
+        oldMeta.Status.Should().Be(FileStatus.Failed);
         var currentTrackFile = await DbContext.TrackFiles.AsNoTracking().FirstAsync(tf => tf.TrackId == track.Id);
         currentTrackFile.FileId.Should().Be(newerFileId);
         currentTrackFile.Status.Should().Be(FileStatus.PendingUpload);
@@ -264,10 +254,12 @@ public class TrackFileValidatorConsumerTests : CatalogIntegrationTestBase
         _storageServiceMock.Setup(s => s.DownloadAsync(key, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MemoryStream(wavBytes));
 
+        string? scratchDir = null;
         _transcodingServiceMock
             .Setup(t => t.TranscodeToHlsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string _, string dir, CancellationToken _) =>
             {
+                scratchDir = dir;
                 var fullSeg = Path.Combine(dir, "seg_0.ts");
                 var prevSeg = Path.Combine(dir, "preview_seg_0.ts");
                 var fullPl = Path.Combine(dir, "playlist.m3u8");
@@ -302,7 +294,7 @@ public class TrackFileValidatorConsumerTests : CatalogIntegrationTestBase
         updatedTrack.TrackFile.HlsPlaylistPath.Should().Be(StorageKeyGenerator.HlsPlaylist(track.Id));
         updatedTrack.TrackFile.PreviewPlaylistPath.Should().Be(StorageKeyGenerator.PreviewPlaylist(track.Id));
 
-        if (Directory.Exists(_tempDir))
-            Directory.GetDirectories(_tempDir).Should().BeEmpty();
+        scratchDir.Should().NotBeNull();
+        Directory.Exists(scratchDir).Should().BeFalse();
     }
 }

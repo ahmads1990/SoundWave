@@ -7,6 +7,7 @@ using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Configs;
 using SoundWave.Catalog.Data.Entities;
 using SoundWave.Catalog.Jobs;
+using SoundWave.Catalog.Services;
 using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Storage;
 
@@ -26,7 +27,7 @@ public class DetectStuckProcessingTracksJobTests : CatalogIntegrationTestBase
 
         return new DetectStuckProcessingTracksJob(
             DbContext,
-            _fileMetadataRepoMock.Object,
+            new TrackProcessingState(DbContext, _fileMetadataRepoMock.Object, Mock.Of<ILogger<TrackProcessingState>>()),
             config,
             Mock.Of<ILogger<DetectStuckProcessingTracksJob>>());
     }

@@ -12,13 +12,20 @@ namespace SoundWave.Catalog.Services;
 /// </summary>
 internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConfig> options) : IAudioTranscodingService
 {
+    /// <summary>
+    /// Accepted input codecs. PCM (WAV) variants are also accepted, by their <c>pcm_</c> prefix.
+    /// </summary>
     private static readonly HashSet<string> AllowedCodecs = new(StringComparer.OrdinalIgnoreCase)
     {
         "mp3", "flac", "aac", "alac"
     };
 
+    /// <summary>
+    /// Tool paths, encoding settings and the process timeout.
+    /// </summary>
     private readonly AudioProcessingConfig _config = options.Value;
 
+    /// <inheritdoc />
     public async Task<AudioProbeResult> ProbeAsync(string inputFilePath, CancellationToken cancellationToken = default)
     {
         var args = new[]
@@ -40,6 +47,7 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
         return ParseProbeJson(stdout);
     }
 
+    /// <inheritdoc />
     public async Task<HlsPackageResult> TranscodeToHlsAsync(
         string inputFilePath,
         string outputDirectory,
@@ -65,9 +73,27 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
         if (!File.Exists(previewPlaylist) || new FileInfo(previewPlaylist).Length == 0 || previewSegments.Count == 0)
             throw new AudioTranscodingException("FFmpeg produced an empty or incomplete preview HLS package.");
 
-        return new HlsPackageResult(fullPlaylist, fullSegments, previewPlaylist, previewSegments, probe);
+        // FFmpeg exits cleanly on some corrupt files and writes a stream with no audio, so check the result.
+        // Its duration is also the real one: file headers can lie.
+        AudioProbeResult output;
+        try
+        {
+            output = await ProbeAsync(fullPlaylist, cancellationToken);
+        }
+        catch (AudioTranscodingException ex) when (ex.IsPermanentMediaError)
+        {
+            throw new AudioTranscodingException("The audio file is corrupt and has no playable audio.", innerException: ex);
+        }
+
+        var verified = probe with { DurationSecondsExact = output.DurationSecondsExact, DurationSeconds = output.DurationSeconds };
+
+        return new HlsPackageResult(fullPlaylist, fullSegments, previewPlaylist, previewSegments, verified);
     }
 
+    /// <summary>
+    /// Encodes the input to AAC and writes one HLS playlist with its segments.
+    /// Encodes only the first <paramref name="previewSeconds"/> seconds, or the whole file when null.
+    /// </summary>
     private async Task RunFfmpegHlsAsync(
         string inputFilePath,
         string segmentPattern,
@@ -102,6 +128,10 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
         }
     }
 
+    /// <summary>
+    /// Runs a command-line tool and returns its exit code and output.
+    /// Kills the tool on cancellation or timeout. A timeout or a tool that cannot start is reported as retryable.
+    /// </summary>
     private async Task<(int ExitCode, string Stdout, string Stderr)> RunProcessAsync(
         string executable,
         IEnumerable<string> arguments,
@@ -167,6 +197,10 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
         }
     }
 
+    /// <summary>
+    /// Reads the ffprobe JSON. Throws if there is no audio stream, the codec is not accepted, or the duration is invalid.
+    /// Falls back to 44.1 kHz and stereo when ffprobe does not report them.
+    /// </summary>
     private static AudioProbeResult ParseProbeJson(string json)
     {
         try
@@ -215,6 +249,9 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
         }
     }
 
+    /// <summary>
+    /// Lists segment files in playback order, sorted by number so <c>seg_10</c> comes after <c>seg_9</c>.
+    /// </summary>
     private static List<string> GetOrderedSegments(string directory, string prefix, string extension)
     {
         return Directory.EnumerateFiles(directory, $"{prefix}*{extension}")
@@ -229,6 +266,9 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
             .ToList();
     }
 
+    /// <summary>
+    /// Reads the number from a segment file name (<c>seg_12.ts</c> gives 12), or -1 when the name does not match.
+    /// </summary>
     internal static int ParseSegmentIndex(string filePath, string prefix, string extension)
     {
         var name = Path.GetFileName(filePath);
@@ -242,6 +282,9 @@ internal sealed class FFmpegAudioTranscodingService(IOptions<AudioProcessingConf
         return int.TryParse(indexSpan, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) ? index : -1;
     }
 
+    /// <summary>
+    /// Trims tool output and shortens it so error messages stay a reasonable size.
+    /// </summary>
     private static string Truncate(string? text, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(text)) return string.Empty;

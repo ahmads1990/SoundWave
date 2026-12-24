@@ -71,6 +71,7 @@ public static class CatalogModule
         // Audio processing configuration, transcoding service, and stuck-track detector job
         services.Configure<AudioProcessingConfig>(configuration.GetSection(AudioProcessingConfig.SectionName));
         services.AddScoped<IAudioTranscodingService, FFmpegAudioTranscodingService>();
+        services.AddScoped<TrackProcessingState>();
         services.Configure<DetectStuckProcessingTracksConfig>(configuration.GetSection(DetectStuckProcessingTracksConfig.SectionPath));
         services.AddScoped<IDetectStuckProcessingTracksJob, DetectStuckProcessingTracksJob>();
 

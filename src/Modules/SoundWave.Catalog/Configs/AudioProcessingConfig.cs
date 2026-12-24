@@ -9,7 +9,6 @@ public sealed class AudioProcessingConfig
 
     public string FfmpegPath { get; set; } = "ffmpeg";
     public string FfprobePath { get; set; } = "ffprobe";
-    public string TempDirectory { get; set; } = Path.Combine(Path.GetTempPath(), "soundwave-transcode");
     public int SegmentDurationSeconds { get; set; } = 6;
     public int PreviewDurationSeconds { get; set; } = 30;
     public int AudioBitrateKbps { get; set; } = 192;
