@@ -142,7 +142,7 @@ public class EditAlbumTests : CatalogIntegrationTestBase
             Title: "Updated Album Title",
             AlbumType: AlbumType.EP,
             ReleaseDate: releaseDate,
-            CoverImageUrl: "https://new.jpg",
+            CoverImageUrl: "http://localhost:9000/bucket/public/images/covers/albums/new",
             Description: "Updated desc",
             GenreIds: [newGenre.Id],
             FeaturedArtistIds: [newFeaturedArtist.Id]);
@@ -160,7 +160,7 @@ public class EditAlbumTests : CatalogIntegrationTestBase
         updatedAlbum.Should().NotBeNull();
         updatedAlbum!.Title.Should().Be("Updated Album Title");
         updatedAlbum.AlbumType.Should().Be(AlbumType.EP);
-        updatedAlbum.CoverImageUrl.Should().Be("https://new.jpg");
+        updatedAlbum.CoverImageUrl.Should().Be("public/images/covers/albums/new", "the client sends back the full URL but only the key is stored");
         updatedAlbum.Description.Should().Be("Updated desc");
         updatedAlbum.ReleaseDate.Should().Be(releaseDate);
 

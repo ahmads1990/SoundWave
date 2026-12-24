@@ -229,14 +229,7 @@ public class ObjectStorageService : IObjectStorageService
     }
 
     /// <inheritdoc />
-    public string GetPublicUrl(string key)
-    {
-        var baseUrl = !string.IsNullOrWhiteSpace(_config.PublicBaseUrl)
-            ? _config.PublicBaseUrl.TrimEnd('/')
-            : $"{_config.ServiceUrl.TrimEnd('/')}/{_config.BucketName}";
-
-        return $"{baseUrl}/{key.TrimStart('/')}";
-    }
+    public string GetPublicUrl(string key) => _config.GetPublicUrl(key);
 
     /// <inheritdoc />
     public Task<string> GeneratePublicUrlAsync(string key, CancellationToken cancellationToken = default) =>

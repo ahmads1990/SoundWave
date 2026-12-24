@@ -7,6 +7,7 @@ using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Features.Genres.ValidateGenresExist;
 using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Caching;
+using SoundWave.SharedKernel.Storage.Services;
 using SoundWave.SharedKernel.Web;
 
 namespace SoundWave.Catalog.Features.Albums.EditAlbum;
@@ -96,7 +97,7 @@ internal class EditAlbumCommandHandler(
         album.Title = request.Title;
         album.AlbumType = request.AlbumType;
         album.ReleaseDate = request.ReleaseDate;
-        album.CoverImageUrl = request.CoverImageUrl;
+        album.CoverImageUrl = request.CoverImageUrl is null ? null : ImageUploadService.ExtractStorageKey(request.CoverImageUrl);
         album.Description = request.Description;
 
         // Sync AlbumGenres

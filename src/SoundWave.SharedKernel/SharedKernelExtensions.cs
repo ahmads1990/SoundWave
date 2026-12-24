@@ -6,10 +6,12 @@ using MapsterMapper;
 using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using SoundWave.SharedKernel.Common;
@@ -87,6 +89,8 @@ public static class SharedKernelExtensions
         // Storage & Metadata repository
         services.AddScoped<IFileMetadataRepository, FileMetadataRepository>();
         services.AddScoped<IObjectStorageService, ObjectStorageService>();
+        services.AddOptions<JsonOptions>().Configure<IOptions<ObjectStorageConfig>>((json, storage) =>
+            json.SerializerOptions.WritePublicImageUrls(storage.Value.GetPublicUrl));
 
         // Mime-Detective filtered content inspector
         services.AddSingleton<MimeDetective.IContentInspector>(_ => new MimeDetective.ContentInspectorBuilder

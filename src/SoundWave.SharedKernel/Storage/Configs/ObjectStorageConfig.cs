@@ -61,6 +61,18 @@ public sealed class ObjectStorageConfig
     /// Event notification configurations on the primary bucket (e.g., RabbitMQ AMQP queue).
     /// </summary>
     public List<ObjectStorageNotificationConfig> Notifications { get; set; } = [];
+
+    /// <summary>
+    /// Builds the public URL for a storage key, using <see cref="PublicBaseUrl"/> when it is set.
+    /// </summary>
+    public string GetPublicUrl(string key)
+    {
+        var baseUrl = !string.IsNullOrWhiteSpace(PublicBaseUrl)
+            ? PublicBaseUrl.TrimEnd('/')
+            : $"{ServiceUrl.TrimEnd('/')}/{BucketName}";
+
+        return $"{baseUrl}/{key.TrimStart('/')}";
+    }
 }
 
 /// <summary>

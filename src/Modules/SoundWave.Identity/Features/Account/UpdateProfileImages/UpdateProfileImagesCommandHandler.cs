@@ -41,8 +41,8 @@ internal class UpdateProfileImagesCommandHandler(
                 "You do not have permission to use one or more of the specified images.");
         }
 
-        profile.ProfilePicUrl = request.ProfilePicUrl;
-        profile.CoverImageUrl = request.CoverImageUrl;
+        profile.ProfilePicUrl = request.ProfilePicUrl is null ? null : ImageUploadService.ExtractStorageKey(request.ProfilePicUrl);
+        profile.CoverImageUrl = request.CoverImageUrl is null ? null : ImageUploadService.ExtractStorageKey(request.CoverImageUrl);
 
         userProfileRepository.SaveInclude(profile, nameof(UserProfile.ProfilePicUrl), nameof(UserProfile.CoverImageUrl));
         await userProfileRepository.SaveChanges(cancellationToken);

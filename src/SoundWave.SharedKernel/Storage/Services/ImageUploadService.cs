@@ -171,6 +171,9 @@ public class ImageUploadService : IImageUploadService
         _ => throw new ArgumentOutOfRangeException(nameof(fileType), $"Unsupported image file type: {fileType}")
     };
 
+    /// <summary>
+    /// Returns the storage key inside one of our image URLs, so only keys are saved. Other URLs come back unchanged.
+    /// </summary>
     public static string ExtractStorageKey(string urlOrKey)
     {
         if (string.IsNullOrWhiteSpace(urlOrKey)) return string.Empty;
