@@ -1,5 +1,5 @@
 # SoundWave – Project Roadmap
-> Spotify Clone · React + .NET 8 · Modular Monolith · CQRS + Vertical Slicing
+> Spotify Clone · React + .NET 10 · Modular Monolith · CQRS + Vertical Slicing
 
 ---
 
@@ -488,34 +488,34 @@ RustFS S3 Bucket: soundwave-storage/
 
 | Concern | Technology | Notes |
 |---|---|---|
-| Backend framework | .NET 8 Web API | |
+| Backend framework | .NET 10 Web API | Minimal APIs |
 | Frontend | React + Vite | |
-| Primary database | MSSQL | 7 schemas: Identity, Catalog, Streaming, Playlist, Social, Analytics, SharedKernel |
-| ORM | EF Core 8 | One DbContext per module, Fluent API only, no data annotations |
+| Primary database | MSSQL | Built: Auth, Catalog, Playlist, SharedKernel. Planned: Streaming, Social, Analytics |
+| ORM | EF Core 10 | Write context per module, plus a read context in Catalog and Playlist. `AppDbContext` owns migrations. Fluent API only |
 | ID strategy | `Guid.CreateVersion7()` | Sequential GUIDs — no fragmentation, generated in app before DB insert |
 | Cross-schema FKs | None | Plain `Guid` properties, application enforces consistency |
-| CQRS | MediatR | Commands mutate state, queries use `AsNoTracking()` and return DTOs |
-| Validation | FluentValidation | Pipeline behaviour — runs before every command handler automatically |
+| CQRS | MediatR | Commands mutate state, queries use no-tracking read contexts and return DTOs |
+| Validation | FluentValidation | `ValidationFilter<T>` endpoint filter, added per endpoint |
 | Error handling | Result\<T\> pattern | No business exceptions — errors returned as values |
-| Auth | Custom JWT | 15 min access token + 7 day refresh token, BCrypt passwords |
-| Caching / sessions | Redis (StackExchange.Redis) | Play counts, queue, positions, token blacklist, rate limiting |
-| Event bus | RabbitMQ raw client | No MassTransit — `RabbitMQ.Client` directly, `IEventBus` abstraction in Domain |
-| Outbox | `SharedKernel.OutboxMessages` table | Written in same EF transaction as business data, Worker publishes |
+| Auth | Custom JWT | Access token (1 hour in the example config) + 7 day rotating refresh token, BCrypt passwords |
+| Caching / sessions | Redis (StackExchange.Redis) | Built: caching, token blacklist, lockout counters, OTPs. Planned: play counts, queue, positions, rate limiting |
+| Event bus | MassTransit over RabbitMQ | Events shared across modules live in `.Contracts` projects |
+| Outbox | `SharedKernel.OutboxMessages` table | MassTransit EF Core outbox: written in same transaction as business data, MassTransit delivers |
 | Audio processing | FFmpeg CLI | `System.Diagnostics.Process`, outputs HLS segments |
 | Audio streaming | HLS (.m3u8 + .ts) | hls.js on frontend, streamed or pre-signed URLs from RustFS S3 |
-| File storage (dev & local) | Object Storage (RustFS) | S3-compatible object storage via official `AWSSDK.S3` .NET SDK, `IFileStorage` abstraction |
+| File storage (dev & local) | Object Storage (RustFS) | S3-compatible object storage via official `AWSSDK.S3` .NET SDK, `IObjectStorageService` abstraction |
 | File storage (prod) | AWS S3 / Cloudflare R2 | Same `AWSSDK.S3` client configuration swap (ServiceURL & credentials) — zero code changes |
 | Full-text search | ElasticSearch 8 | Phase 5 — never use MSSQL LIKE queries for search |
 | Semantic search | Qdrant | Phase 5 — track embeddings + user behaviour vectors for recommendations |
 | Logging | Serilog + Seq | Structured JSON, correlation IDs, Seq UI for dev debugging |
-| Distributed Tracing | OpenTelemetry | OpenTelemetry .NET SDK (`ActivitySource`), W3C traceparent propagation (HTTP, RabbitMQ), OTLP exporter |
-| Metrics & Monitoring | Prometheus + OpenTelemetry | OpenTelemetry Metrics with Prometheus exporter on `/metrics`, runtime & custom domain metrics (transcoding, streaming, queues) |
-| Visualization & Dashboards | Grafana | Pre-provisioned dashboards for API throughput/latency, streaming pipeline, Redis, RabbitMQ |
-| Health Checks | ASP.NET Core Health Checks | `/health/live` and `/health/ready` endpoints covering MSSQL, Redis, RabbitMQ, RustFS S3, ES, Qdrant |
-| Testing | xUnit + Moq | Unit tests per handler, Testcontainers for integration tests |
-| Background jobs | .NET BackgroundService | OutboxProcessor, play count flush, analytics rollup, stuck track detector |
-| Soft delete | EF Core global filter | `HasQueryFilter(e => !e.IsDeleted)` on all entities |
-| Admin audit trail | `SharedKernel.AuditLogs` table | Admin actions only — completely separate from Serilog runtime logs |
+| Distributed Tracing | OpenTelemetry | Planned (Phase 6.3). OpenTelemetry .NET SDK (`ActivitySource`), W3C traceparent propagation (HTTP, RabbitMQ), OTLP exporter |
+| Metrics & Monitoring | Prometheus + OpenTelemetry | Planned (Phase 6.3). OpenTelemetry Metrics with Prometheus exporter on `/metrics`, runtime & custom domain metrics (transcoding, streaming, queues) |
+| Visualization & Dashboards | Grafana | Planned (Phase 6.3). Pre-provisioned dashboards for API throughput/latency, streaming pipeline, Redis, RabbitMQ |
+| Health Checks | ASP.NET Core Health Checks | Planned (Phase 6.3). `/health/live` and `/health/ready` endpoints covering MSSQL, Redis, RabbitMQ, RustFS S3, ES, Qdrant |
+| Testing | xUnit + Moq | Integration tests on SQL Server LocalDB with transaction rollback, plus unit tests |
+| Background jobs | Hangfire | Built: email sending, stale upload cleanup, validation reconciliation, stuck track detector. Planned: play count flush, analytics rollup |
+| Soft delete | EF Core global filter | `HasQueryFilter(e => !e.IsDeleted)` on all `BaseEntity` types |
+| Admin audit trail | `SharedKernel.AuditLogs` table | Planned, not built. Admin actions only — completely separate from Serilog runtime logs |
 | Architecture | Modular Monolith + Vertical Slicing | One project per module, one folder per feature/use case |
 
 ---
@@ -629,8 +629,6 @@ Mutate data                             →  Command handler with full EF tracki
 ---
 
 ### 🧹 Roadmap Housekeeping (suggested corrections, not applied)
-- Header and tech table say .NET 8 / EF Core 8 — code targets .NET 10
-- Tech table says "RabbitMQ raw client, no MassTransit" and a custom outbox Worker — project uses MassTransit + its EF outbox (1.7 canceled)
 - Background jobs listed as `BackgroundService` — several use Hangfire
 - `IFileStorage` → actual abstraction is `IObjectStorageService`; 2.0 storage layout differs from `StorageKeyGenerator` (`audio/raw/{trackId}/{fileId}.{ext}`, `audio/hls/{trackId}/…`)
 - 2.2 lists `ogg` as allowed — code allows mp3/flac/wav/aac/m4a

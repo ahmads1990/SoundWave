@@ -371,8 +371,12 @@ FodyWeavers.xsd
 agent/*
 !agent/ROADMAP.md
 
-# Workspace customizations
-.agents/
+# Workspace customizations: track only the project rules and reviewer skill
+.agents/*
+!.agents/rules/
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/soundwave-code-reviewer/
 .agent/
 
 # Frontend Client
