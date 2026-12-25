@@ -10,7 +10,7 @@
 
 Artists upload music, FFmpeg turns it into HLS streams in the background, and listeners browse releases and build playlists.
 
-> **Status:** in active development. Accounts, the catalog, the artist studio, playlists and audio processing work today. **Playback is next**, so you can't listen to tracks yet. See [what's built](docs/features.md).
+> **Status:** in active development. Accounts, the catalog, the artist studio, uploads and playlists work today. **Audio processing is being redesigned and playback comes next**, so you can't publish new tracks or listen yet. See [what's built](docs/features.md).
 
 ## ✨ Highlights
 
@@ -138,8 +138,8 @@ For the web client, run `npm test` in `client/`.
 | Phase | Focus | Status |
 |:---:|---|:---:|
 | 1 | Accounts, catalog, playlists, web client shell | ✅ Done |
-| 2.1–2.3 | Storage, uploads, audio processing | ✅ Done |
-| 2.4–2.6 | Streaming, queue, working player | 🔜 Next |
+| 2.1–2.2 | Storage, uploads | ✅ Done |
+| 2.3–2.6 | Audio processing, streaming, queue, working player | 🔜 Next |
 | 3 | Following, posts, notifications | 📅 Planned |
 | 4 | Analytics | 📅 Planned |
 | 5 | Search and recommendations | 📅 Planned |

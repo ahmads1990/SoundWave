@@ -11,7 +11,6 @@ using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Data.Repository;
 using SoundWave.Catalog.Jobs;
-using SoundWave.Catalog.Services;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
 using System.Reflection;
@@ -35,10 +34,6 @@ public static class CatalogModule
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationSubmittedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationApprovedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationRejectedEmailConsumer>();
-        configurator.AddConsumer<Messaging.Consumers.TrackFileValidatorConsumer>(c =>
-        {
-            c.UseConcurrentMessageLimit(2);
-        });
     }
 
     /// <summary>
@@ -68,10 +63,7 @@ public static class CatalogModule
         services.AddScoped(typeof(ICatalogRepository<>), typeof(CatalogRepository<>));
         services.AddScoped(typeof(ICatalogReadRepository<>), typeof(CatalogReadRepository<>));
 
-        // Audio processing configuration, transcoding service, and stuck-track detector job
-        services.Configure<AudioProcessingConfig>(configuration.GetSection(AudioProcessingConfig.SectionName));
-        services.AddScoped<IAudioTranscodingService, FFmpegAudioTranscodingService>();
-        services.AddScoped<TrackProcessingState>();
+        // Stuck-track detector job
         services.Configure<DetectStuckProcessingTracksConfig>(configuration.GetSection(DetectStuckProcessingTracksConfig.SectionPath));
         services.AddScoped<IDetectStuckProcessingTracksJob, DetectStuckProcessingTracksJob>();
 

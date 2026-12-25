@@ -22,6 +22,7 @@ Each phase begins with a **X.0 — Study** sub-phase covering the technologies u
   - [x] **2.2 — Track Upload `[Catalog]`**
   - [x] **2.2.5 — Batch Track Upload `[Catalog]`**
   - [x] **2.2.6 — Idempotency in BucketNotificationConsumer `[SharedKernel]`**
+  - [ ] **2.3 — FFmpeg Processing Consumer `[Catalog]`**
 
 ---
 
@@ -171,7 +172,7 @@ RustFS S3 Bucket: soundwave-storage/
 - [ ] On success: `Status = Ready`, set `HlsPlaylistPath`, `PreviewPlaylistPath`, optionally clear/archive raw audio file in RustFS
 - [ ] On failure: `Status = Failed`, set `FailureReason` from stderr
 - [ ] Emit `TrackReady` event (new `OutboxMessage`) on success — ES/Qdrant consumers subscribe to this later
-- [ ] Stuck track detector `BackgroundService`: `ProcessingStartedAt > 30 min` → mark Failed
+- [x] Stuck track detector `BackgroundService`: `ProcessingStartedAt > 30 min` → mark Failed
 - [ ] Serilog logs FFmpeg exit code, duration, output path
 
 ---

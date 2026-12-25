@@ -25,7 +25,7 @@ flowchart LR
     S3 -->|"Bucket events"| MQ
 ```
 
-Message consumers and Hangfire jobs, including FFmpeg transcoding, run inside the API process. There is no separate worker.
+Message consumers and Hangfire jobs run inside the API process. There is no separate worker.
 
 ## Modules
 
@@ -88,12 +88,13 @@ The outbox tables live in the `SharedKernel` schema. `BaseModuleDbContext` moves
 | `ArtistApplicationSubmittedEvent` | Catalog | Catalog: sends email |
 | `ArtistApplicationApprovedEvent` | Catalog | Catalog: sends email. Identity: gives the user the Artist role |
 | `ArtistApplicationRejectedEvent` | Catalog | Catalog: sends email |
-| `TrackReadyForValidationEvent` | SharedKernel storage | Catalog: validates and transcodes the audio |
-| `TrackReadyEvent` | Catalog | No consumer yet |
+| `TrackReadyForValidationEvent` | SharedKernel storage | No consumer yet: audio processing is being redesigned |
 
 Messages can arrive more than once, so **every consumer must be safe to run twice**.
 
 ## Audio upload and processing
+
+> **Not built right now.** Uploads work and stop at `PendingValidation`. The Catalog consumer below is being redesigned (roadmap 2.3), so this describes the goal.
 
 ```mermaid
 sequenceDiagram
@@ -112,7 +113,7 @@ sequenceDiagram
     Worker->>S3: Download raw audio
     Worker->>Worker: Check size and signature, run FFmpeg
     Worker->>S3: Upload segments, then playlists
-    Worker->>Worker: Mark Available, publish TrackReadyEvent
+    Worker->>Worker: Mark Available
 ```
 
 **Statuses:** `PendingUpload` → `PendingValidation` → `Processing` → `Available` or `Failed`.
