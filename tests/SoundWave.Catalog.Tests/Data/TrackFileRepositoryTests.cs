@@ -27,7 +27,7 @@ public class TrackFileRepositoryTests : CatalogIntegrationTestBase
         var (track, fileId) = await SeedTrackFileAsync(initialStatus);
         var repository = new TrackFileRepository(DbContext);
 
-        var claimed = await repository.TryClaimAsync(fileId);
+        var claimed = await repository.TryClaimAsync(fileId, isQuickRetry: false);
 
         claimed.Should().NotBeNull();
         claimed!.TrackId.Should().Be(track.Id);
@@ -47,13 +47,28 @@ public class TrackFileRepositoryTests : CatalogIntegrationTestBase
         var newFileId = await ReplaceFileIdAsync(track.Id, FileStatus.PendingUpload);
         var repository = new TrackFileRepository(DbContext);
 
-        var claimed = await repository.TryClaimAsync(oldFileId);
+        var claimed = await repository.TryClaimAsync(oldFileId, isQuickRetry: false);
 
         claimed.Should().BeNull();
         var saved = await GetTrackAsync(track.Id);
         saved.TrackFile!.FileId.Should().Be(newFileId);
         saved.TrackFile.Status.Should().Be(FileStatus.PendingUpload);
         saved.TrackFile.ProcessingAttempts.Should().Be(0);
+    }
+
+    /// <summary>
+    /// Verifies that a quick retry claims the file without using up an attempt.
+    /// </summary>
+    [Fact]
+    public async Task TryClaimAsync_ShouldNotCountAttempt_WhenQuickRetry()
+    {
+        var (_, fileId) = await SeedTrackFileAsync(FileStatus.PendingValidation);
+        var repository = new TrackFileRepository(DbContext);
+
+        var claimed = await repository.TryClaimAsync(fileId, isQuickRetry: true);
+
+        claimed!.Status.Should().Be(FileStatus.Processing);
+        claimed.ProcessingAttempts.Should().Be(0);
     }
 
     /// <summary>

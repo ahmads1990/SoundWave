@@ -118,7 +118,7 @@ sequenceDiagram
 
 - **Output:** a full HLS stream and a 30-second preview, as AAC at 192 kbps in 6-second segments by default.
 - **Storage:** each upload has its own folder, `audio/hls/{trackId}/{fileId}/`, so a new upload never mixes with an old one.
-- **Bad audio** is marked `Failed` with a reason the artist can read. **Temporary errors** put the track back to `PendingValidation` and are retried, up to 10 attempts in total.
+- **Bad audio** is marked `Failed` with a reason the artist can read. **Temporary errors** put the track back to `PendingValidation` and are retried a few times within a few minutes, then again every 30 to 45 minutes. After 10 of these rounds the track is marked `Failed`.
 - **Two tracks are converted at once.** The rest wait in the `catalog-track-processing` queue.
 - **This queue doesn't use the outbox**, which would keep a database transaction open during the whole conversion. The consumer saves its status in short steps instead and publishes no events.
 - **Catalog updates `FileMetadata`** through `IFileMetadataRepository`, the shared way for modules to change file records.

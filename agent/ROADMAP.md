@@ -170,7 +170,7 @@ RustFS S3 Bucket: soundwave-storage/
 - [x] Clean up temporary files
 - [x] On success: `Available`, playlist paths and real duration. The raw file is kept
 - [x] On bad audio: `Failed` with a readable reason. FFmpeg output goes to the logs only
-- [x] On temporary errors: back to `PendingValidation`, then `Failed` after 10 attempts
+- [x] On temporary errors: back to `PendingValidation`, then `Failed` after 10 rounds of retries
 - [x] `DetectStuckProcessingTracksJob` retries tracks stuck in `Processing`
 - [ ] Emit `TrackReadyEvent` *(deferred until something consumes it, such as search in Phase 5)*
 

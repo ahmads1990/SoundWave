@@ -42,8 +42,8 @@ public sealed class AudioProcessingConfig
     public int TimeoutMinutes { get; set; } = 4;
 
     /// <summary>
-    /// How many times a track is tried before it is marked Failed.
-    /// Higher than the message retry limit, so a short storage outage does not fail tracks.
+    /// How many rounds a track gets before it is marked Failed. A round is one try plus its quick retries.
+    /// Rounds are 30 to 45 minutes apart, so 10 rounds survive a storage outage of at least 4 hours.
     /// </summary>
     public int MaxAttempts { get; set; } = 10;
 }

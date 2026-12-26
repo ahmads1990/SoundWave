@@ -207,6 +207,31 @@ public class ProcessTrackAudioConsumerTests : CatalogIntegrationTestBase
     }
 
     [Fact]
+    public async Task Consume_ShouldCountOneAttemptPerRound_WhenQuickRetriesFail()
+    {
+        var (track, file) = await SeedUploadedTrackAsync();
+        SetupTranscoderThrows(new IOException("Storage is down"));
+
+        for (var round = 1; round < MaxAttempts; round++)
+        {
+            for (var retryAttempt = 0; retryAttempt <= 5; retryAttempt++)
+            {
+                var act = () => ConsumeAsync(BuildConsumer(), file.Id, CancellationToken.None, retryAttempt);
+                await act.Should().ThrowAsync<IOException>();
+            }
+
+            var trackFile = (await GetTrackAsync(track.Id)).TrackFile!;
+            trackFile.ProcessingAttempts.Should().Be(round);
+            trackFile.Status.Should().Be(FileStatus.PendingValidation);
+        }
+
+        var lastRound = () => ConsumeAsync(BuildConsumer(), file.Id, CancellationToken.None);
+        await lastRound.Should().ThrowAsync<IOException>();
+
+        await ShouldHaveFailedAsync(track.Id, file, TrackFile.NoAttemptsLeftReason);
+    }
+
+    [Fact]
     public async Task Consume_ShouldNotTouchNewerUpload_WhenArtistReplacesFileMeanwhile()
     {
         var (track, file) = await SeedUploadedTrackAsync();
@@ -249,11 +274,19 @@ public class ProcessTrackAudioConsumerTests : CatalogIntegrationTestBase
             Mock.Of<ILogger<ProcessTrackAudioConsumer>>());
     }
 
-    private static Task ConsumeAsync(ProcessTrackAudioConsumer consumer, Guid fileId, CancellationToken cancellationToken)
+    private static Task ConsumeAsync(
+        ProcessTrackAudioConsumer consumer,
+        Guid fileId,
+        CancellationToken cancellationToken,
+        int retryAttempt = 0)
     {
         var contextMock = new Mock<ConsumeContext<TrackReadyForValidationEvent>>();
         contextMock.Setup(c => c.Message).Returns(new TrackReadyForValidationEvent(fileId, "unused"));
         contextMock.Setup(c => c.CancellationToken).Returns(cancellationToken);
+
+        var retryContext = Mock.Of<ConsumeRetryContext>(r => r.RetryAttempt == retryAttempt);
+        contextMock.Setup(c => c.TryGetPayload(out retryContext)).Returns(retryAttempt > 0);
+
         return consumer.Consume(contextMock.Object);
     }
 

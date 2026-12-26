@@ -13,9 +13,10 @@ internal sealed class TrackFileRepository(CatalogDbContext dbContext) : ITrackFi
     #region Public Methods
 
     /// <inheritdoc />
-    public async Task<TrackFile?> TryClaimAsync(Guid fileId, CancellationToken cancellationToken = default)
+    public async Task<TrackFile?> TryClaimAsync(Guid fileId, bool isQuickRetry, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
+        var attemptsToAdd = isQuickRetry ? 0 : 1;
 
         var claimed = await dbContext.TrackFiles
             .Where(tf => tf.FileId == fileId
@@ -24,7 +25,7 @@ internal sealed class TrackFileRepository(CatalogDbContext dbContext) : ITrackFi
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(tf => tf.Status, FileStatus.Processing)
                 .SetProperty(tf => tf.ProcessingStartedAt, now)
-                .SetProperty(tf => tf.ProcessingAttempts, tf => tf.ProcessingAttempts + 1)
+                .SetProperty(tf => tf.ProcessingAttempts, tf => tf.ProcessingAttempts + attemptsToAdd)
                 .SetProperty(tf => tf.UpdatedDate, now),
                 cancellationToken);
 

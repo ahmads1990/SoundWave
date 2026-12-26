@@ -10,10 +10,10 @@ internal interface ITrackFileRepository
     #region Public Methods
 
     /// <summary>
-    /// Moves a waiting track file to Processing and increments its attempt count.
+    /// Moves a waiting track file to Processing and counts the attempt, unless <paramref name="isQuickRetry"/> is true.
     /// Returns null when the file is not waiting or the parent track is deleted.
     /// </summary>
-    Task<TrackFile?> TryClaimAsync(Guid fileId, CancellationToken cancellationToken = default);
+    Task<TrackFile?> TryClaimAsync(Guid fileId, bool isQuickRetry, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves the track duration and moves a processing track file to Available.

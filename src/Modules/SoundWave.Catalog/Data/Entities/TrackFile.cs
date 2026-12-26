@@ -39,7 +39,7 @@ internal class TrackFile : BaseEntity
     /// <summary>Set when FFmpeg processing starts, used by the stuck track detector.</summary>
     public DateTime? ProcessingStartedAt { get; set; }
 
-    /// <summary>How many times processing of the current file was started. Limits retries.</summary>
+    /// <summary>How many rounds of processing the current file has had. Quick retries within a round are not counted.</summary>
     public int ProcessingAttempts { get; set; }
 
     // Navigation

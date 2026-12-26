@@ -55,7 +55,10 @@ internal sealed class ProcessTrackAudioConsumer(
         var fileId = context.Message.FileId;
         var cancellationToken = context.CancellationToken;
 
-        var trackFile = await trackFileRepository.TryClaimAsync(fileId, cancellationToken);
+        // Quick retries follow each other within a few minutes. Counting them would fail good tracks during a short storage outage
+        var isQuickRetry = context.GetRetryAttempt() > 0;
+
+        var trackFile = await trackFileRepository.TryClaimAsync(fileId, isQuickRetry, cancellationToken);
         if (trackFile is null)
         {
             logger.LogInformation("Skipped file {FileId}: it is not waiting to be processed", fileId);
