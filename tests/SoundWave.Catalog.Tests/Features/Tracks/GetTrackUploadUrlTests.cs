@@ -293,7 +293,8 @@ public class GetTrackUploadUrlTests : CatalogIntegrationTestBase
                 FailureReason = "FFmpeg exited with code 1",
                 HlsPlaylistPath = "audio/hls/old/playlist.m3u8",
                 PreviewPlaylistPath = "audio/hls/old/preview.m3u8",
-                ProcessingStartedAt = DateTime.UtcNow.AddMinutes(-5)
+                ProcessingStartedAt = DateTime.UtcNow.AddMinutes(-5),
+                ProcessingAttempts = 3
             }
         };
 
@@ -313,6 +314,7 @@ public class GetTrackUploadUrlTests : CatalogIntegrationTestBase
         track.TrackFile.HlsPlaylistPath.Should().BeNull();
         track.TrackFile.PreviewPlaylistPath.Should().BeNull();
         track.TrackFile.ProcessingStartedAt.Should().BeNull();
+        track.TrackFile.ProcessingAttempts.Should().Be(0);
     }
 
     #endregion

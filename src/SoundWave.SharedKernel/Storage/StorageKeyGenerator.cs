@@ -47,27 +47,31 @@ public static class StorageKeyGenerator
 
     #region Audio HLS Output
 
-    /// <summary>Full-length HLS master playlist (.m3u8).</summary>
+    /// <summary>Full-length HLS playlist (.m3u8).</summary>
     /// <param name="trackId">The unique track identifier.</param>
-    public static string HlsPlaylist(Guid trackId)
-        => $"audio/hls/{trackId:N}/playlist.m3u8";
+    /// <param name="fileId">The unique file identifier of the upload the audio was made from.</param>
+    public static string HlsPlaylist(Guid trackId, Guid fileId)
+        => $"audio/hls/{trackId:N}/{fileId:N}/playlist.m3u8";
 
     /// <summary>HLS segment file (.ts).</summary>
     /// <param name="trackId">The unique track identifier.</param>
+    /// <param name="fileId">The unique file identifier of the upload the audio was made from.</param>
     /// <param name="segmentIndex">The sequential segment index.</param>
-    public static string HlsSegment(Guid trackId, int segmentIndex)
-        => $"audio/hls/{trackId:N}/seg_{segmentIndex}.ts";
+    public static string HlsSegment(Guid trackId, Guid fileId, int segmentIndex)
+        => $"audio/hls/{trackId:N}/{fileId:N}/seg_{segmentIndex}.ts";
 
     /// <summary>30-second preview HLS playlist (.m3u8).</summary>
     /// <param name="trackId">The unique track identifier.</param>
-    public static string PreviewPlaylist(Guid trackId)
-        => $"audio/hls/{trackId:N}/preview.m3u8";
+    /// <param name="fileId">The unique file identifier of the upload the audio was made from.</param>
+    public static string PreviewPlaylist(Guid trackId, Guid fileId)
+        => $"audio/hls/{trackId:N}/{fileId:N}/preview.m3u8";
 
     /// <summary>HLS preview segment file (.ts).</summary>
     /// <param name="trackId">The unique track identifier.</param>
+    /// <param name="fileId">The unique file identifier of the upload the audio was made from.</param>
     /// <param name="segmentIndex">The sequential segment index.</param>
-    public static string PreviewSegment(Guid trackId, int segmentIndex)
-        => $"audio/hls/{trackId:N}/preview_seg_{segmentIndex}.ts";
+    public static string PreviewSegment(Guid trackId, Guid fileId, int segmentIndex)
+        => $"audio/hls/{trackId:N}/{fileId:N}/preview_seg_{segmentIndex}.ts";
 
     #endregion
 

@@ -9,6 +9,9 @@ namespace SoundWave.Catalog.Data.Entities;
 /// </summary>
 internal class TrackFile : BaseEntity
 {
+    /// <summary>Failure reason shown to the artist when every attempt was interrupted.</summary>
+    public const string NoAttemptsLeftReason = "We couldn't process this file. Please upload it again.";
+
     /// <summary>FK to the parent track. Also the UNIQUE constraint column.</summary>
     public Guid TrackId { get; set; }
 
@@ -24,7 +27,7 @@ internal class TrackFile : BaseEntity
     /// <summary>Path to the 30-second preview HLS playlist — set when Status = Available.</summary>
     public string? PreviewPlaylistPath { get; set; }
 
-    /// <summary>FFmpeg stderr output — set when Status = Failed.</summary>
+    /// <summary>Why processing failed, in words the artist can read — set when Status = Failed.</summary>
     public string? FailureReason { get; set; }
 
     /// <summary>Path to the uploaded raw audio file before processing.</summary>
@@ -36,6 +39,15 @@ internal class TrackFile : BaseEntity
     /// <summary>Set when FFmpeg processing starts, used by the stuck track detector.</summary>
     public DateTime? ProcessingStartedAt { get; set; }
 
+    /// <summary>How many times processing of the current file was started. Limits retries.</summary>
+    public int ProcessingAttempts { get; set; }
+
     // Navigation
     public Track Track { get; set; } = default!;
+
+    /// <summary>
+    /// Returns whether an interrupted file may be tried again.
+    /// </summary>
+    public bool HasAttemptsLeft(int maxAttempts)
+        => ProcessingAttempts < maxAttempts;
 }

@@ -96,6 +96,11 @@ public class BucketNotificationConsumer : IConsumer<BucketNotification>
                 await ValidationEventDispatcher.PublishAsync(metadata, context, cancellationToken);
                 break;
 
+            case FileStatus.PendingValidation:
+                // Either a duplicate, or the event was never sent last time. Sending it twice is safe, losing it is not
+                await ValidationEventDispatcher.PublishAsync(metadata, context, cancellationToken);
+                break;
+
             case FileStatus.Available:
                 // Direct uploads are validated server-side and persisted as Available before the PUT
                 _logger.LogDebug("FileMetadata '{FileId}' is a pre-validated direct upload, skipping transition for object '{StorageKey}'.", metadata.Id, storageKey);

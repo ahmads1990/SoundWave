@@ -1,124 +1,110 @@
 using Hangfire;
-using Microsoft.EntityFrameworkCore;
+using MassTransit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SoundWave.Catalog.Configs;
-using SoundWave.Catalog.Data;
+using SoundWave.Catalog.Data.Entities;
+using SoundWave.Catalog.Data.IRepository;
 using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Storage;
+using SoundWave.SharedKernel.Storage.Events;
 
 namespace SoundWave.Catalog.Jobs;
 
 /// <summary>
-/// Hangfire recurring job that detects <c>Catalog.TrackFiles</c> stuck in <see cref="FileStatus.Processing"/>
-/// past the configured timeout threshold and transitions them (along with their <see cref="FileMetadata"/>) to <see cref="FileStatus.Failed"/>.
+/// Hangfire recurring job that finds tracks left in <see cref="FileStatus.Processing"/>, usually because the API stopped
+/// while converting them. Queues them again, or marks them Failed when they have used all their attempts.
 /// </summary>
-internal sealed class DetectStuckProcessingTracksJob : IDetectStuckProcessingTracksJob
+internal sealed class DetectStuckProcessingTracksJob(
+    ITrackFileRepository trackFileRepository,
+    IFileMetadataRepository fileMetadataRepository,
+    IBus bus,
+    IOptions<DetectStuckProcessingTracksConfig> jobOptions,
+    IOptions<AudioProcessingConfig> audioOptions,
+    ILogger<DetectStuckProcessingTracksJob> logger)
+    : IDetectStuckProcessingTracksJob
 {
-    private readonly CatalogDbContext _catalogDbContext;
-    private readonly IFileMetadataRepository _fileMetadataRepository;
-    private readonly DetectStuckProcessingTracksConfig _config;
-    private readonly ILogger<DetectStuckProcessingTracksJob> _logger;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DetectStuckProcessingTracksJob"/> class.
-    /// </summary>
-    public DetectStuckProcessingTracksJob(
-        CatalogDbContext catalogDbContext,
-        IFileMetadataRepository fileMetadataRepository,
-        IOptions<DetectStuckProcessingTracksConfig> configOptions,
-        ILogger<DetectStuckProcessingTracksJob> logger)
-    {
-        _catalogDbContext = catalogDbContext;
-        _fileMetadataRepository = fileMetadataRepository;
-        _config = configOptions.Value;
-        _logger = logger;
-    }
+    #region Public Methods
 
     /// <inheritdoc />
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        var timeout = _config.GetTimeoutTimeSpan();
-        var cutoffUtc = DateTime.UtcNow - timeout;
-        var batchSize = _config.BatchSize > 0 ? _config.BatchSize : 100;
+        var startedBefore = DateTime.UtcNow - jobOptions.Value.GetTimeoutTimeSpan();
+        var batchSize = jobOptions.Value.BatchSize > 0 ? jobOptions.Value.BatchSize : 100;
+        var stuckTracks = await trackFileRepository.GetStuckAsync(startedBefore, batchSize, cancellationToken);
+        var retriedCount = 0;
 
-        _logger.LogInformation("Starting DetectStuckProcessingTracksJob with cutoff threshold: {CutoffUtc} (timeout {Timeout})", cutoffUtc, timeout);
-
-        var stuckTracks = await _catalogDbContext.TrackFiles
-            .AsNoTracking()
-            .Where(tf => !tf.IsDeleted
-                && tf.Status == FileStatus.Processing
-                && tf.ProcessingStartedAt != null
-                && tf.ProcessingStartedAt <= cutoffUtc)
-            .OrderBy(tf => tf.ProcessingStartedAt)
-            .Take(batchSize)
-            .Select(tf => new { tf.TrackId, tf.FileId, tf.ProcessingStartedAt })
-            .ToListAsync(cancellationToken);
-
-        if (stuckTracks.Count == 0)
+        foreach (var trackFile in stuckTracks)
         {
-            _logger.LogInformation("DetectStuckProcessingTracksJob completed: no stuck processing track files found.");
-            return;
-        }
-
-        _logger.LogInformation("Found {Count} stuck processing track file(s) to mark failed.", stuckTracks.Count);
-
-        var failureReason = $"Audio processing timed out after {timeout.TotalMinutes:0} minutes.";
-        var failedCount = 0;
-        var skippedCount = 0;
-        var errorCount = 0;
-
-        foreach (var item in stuckTracks)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                _logger.LogWarning("DetectStuckProcessingTracksJob cancelled early after processing {FailedCount} record(s).", failedCount);
-                break;
-            }
-
             try
             {
-                var failedAt = DateTime.UtcNow;
-                var updated = await _catalogDbContext.TrackFiles
-                    .Where(tf => tf.TrackId == item.TrackId
-                        && tf.FileId == item.FileId
-                        && !tf.IsDeleted
-                        && tf.Status == FileStatus.Processing
-                        && tf.ProcessingStartedAt <= cutoffUtc)
-                    .ExecuteUpdateAsync(setters => setters
-                        .SetProperty(tf => tf.Status, FileStatus.Failed)
-                        .SetProperty(tf => tf.FailureReason, failureReason)
-                        .SetProperty(tf => tf.UpdatedDate, failedAt),
-                        cancellationToken);
-
-                if (updated == 0)
-                {
-                    skippedCount++;
-                    _logger.LogDebug("Skipped stuck TrackFile for Track '{TrackId}' (FileId '{FileId}') because state changed concurrently.", item.TrackId, item.FileId);
-                    continue;
-                }
-
-                if (item.FileId.HasValue)
-                {
-                    var fileMetadata = await _fileMetadataRepository.GetByIdAsync(item.FileId.Value, cancellationToken);
-                    if (fileMetadata is not null && !fileMetadata.IsDeleted && fileMetadata.Status == FileStatus.Processing)
-                    {
-                        fileMetadata.MarkFailed(failureReason);
-                        await _fileMetadataRepository.UpdateAsync(fileMetadata, cancellationToken);
-                    }
-                }
-
-                failedCount++;
-                _logger.LogWarning("Marked stuck TrackFile for Track '{TrackId}' (FileId '{FileId}', started at {ProcessingStartedAt}) as Failed.", item.TrackId, item.FileId, item.ProcessingStartedAt);
+                if (await RetryOrFailAsync(trackFile, cancellationToken))
+                    retriedCount++;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                errorCount++;
-                _logger.LogError(ex, "Failed to transition stuck TrackFile for Track '{TrackId}' (FileId '{FileId}') to Failed.", item.TrackId, item.FileId);
+                logger.LogError(ex, "Could not retry stuck track {TrackId}", trackFile.TrackId);
             }
         }
 
-        _logger.LogInformation("DetectStuckProcessingTracksJob finished: {FailedCount} failed, {SkippedCount} skipped, {ErrorCount} error(s).", failedCount, skippedCount, errorCount);
+        logger.LogInformation("DetectStuckProcessingTracksJob found {StuckCount} stuck track(s) and queued {RetriedCount} again", stuckTracks.Count, retriedCount);
     }
+
+    #endregion
+
+    #region Private Methods
+
+    /// <summary>
+    /// Queues the track again and returns true, or marks it Failed when it has used all its attempts.
+    /// Does nothing when the upload was replaced or is no longer processing.
+    /// </summary>
+    private async Task<bool> RetryOrFailAsync(TrackFile trackFile, CancellationToken cancellationToken)
+    {
+        var fileId = trackFile.FileId!.Value;
+        var canRetry = trackFile.HasAttemptsLeft(audioOptions.Value.MaxAttempts);
+
+        // FileMetadata first: if this stops halfway, the track is still Processing and the next run finds it again
+        var file = await fileMetadataRepository.GetByIdAsync(fileId, cancellationToken);
+        if (file is not null)
+        {
+            if (canRetry)
+                file.MarkPendingValidation();
+            else
+                file.MarkFailed(TrackFile.NoAttemptsLeftReason);
+
+            await fileMetadataRepository.UpdateAsync(file, cancellationToken);
+        }
+
+        if (!canRetry)
+        {
+            var markedFailed = await trackFileRepository.TryMarkFailedAsync(
+                trackFile.TrackId,
+                fileId,
+                TrackFile.NoAttemptsLeftReason,
+                cancellationToken);
+
+            if (!markedFailed)
+            {
+                logger.LogInformation("Track {TrackId} no longer uses file {FileId}, so stuck-track failure was ignored", trackFile.TrackId, fileId);
+                return false;
+            }
+
+            logger.LogWarning("Processing track {TrackId} (file {FileId}) failed: no attempts left", trackFile.TrackId, fileId);
+            return false;
+        }
+
+        var returned = await trackFileRepository.TryReturnToQueueAsync(trackFile.TrackId, fileId, cancellationToken);
+        if (!returned)
+        {
+            logger.LogInformation("Track {TrackId} no longer uses file {FileId}, so stuck-track retry was ignored", trackFile.TrackId, fileId);
+            return false;
+        }
+
+        // If this publish is lost, ReconcileStaleValidationsJob sends the event later
+        await bus.Publish(new TrackReadyForValidationEvent(fileId, trackFile.RawFilePath!), cancellationToken);
+        return true;
+    }
+
+    #endregion
 }

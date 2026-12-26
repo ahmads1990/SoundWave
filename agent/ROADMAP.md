@@ -22,7 +22,7 @@ Each phase begins with a **X.0 — Study** sub-phase covering the technologies u
   - [x] **2.2 — Track Upload `[Catalog]`**
   - [x] **2.2.5 — Batch Track Upload `[Catalog]`**
   - [x] **2.2.6 — Idempotency in BucketNotificationConsumer `[SharedKernel]`**
-  - [ ] **2.3 — FFmpeg Processing Consumer `[Catalog]`**
+  - [x] **2.3 — FFmpeg Processing Consumer `[Catalog]`**
 
 ---
 
@@ -158,22 +158,21 @@ RustFS S3 Bucket: soundwave-storage/
 
 ---
 
-### 2.3 — FFmpeg Processing Consumer `[Catalog]`
-**Features:** Consume TrackUploaded, run FFmpeg, update track status  
-**Tables:** `Catalog.TrackFiles` (Status → Ready or Failed)
+### 2.3 — FFmpeg Processing Consumer `[Catalog]` ✅
+**Features:** Consume `TrackReadyForValidationEvent`, convert the audio with FFmpeg, update track status  
+**Tables:** `Catalog.TrackFiles` (Status → Available or Failed, `ProcessingAttempts`), `SharedKernel.FileMetadata`
 
-- [ ] RabbitMQ consumer on queue `catalog.processing`
-- [ ] Stream raw file from RustFS S3 via `IFileStorage` to a temporary scratch directory
-- [ ] Invoke FFmpeg via `System.Diagnostics.Process`
-  - Full: `ffmpeg -i input.mp3 -codec:a aac -hls_time 10 -hls_list_size 0 output.m3u8`
-  - Preview: same with `-t 30`
-- [ ] Upload generated HLS playlists (`.m3u8`) and media segments (`.ts`) into RustFS S3 via `IFileStorage`
-- [ ] Cleanup local temporary scratch files
-- [ ] On success: `Status = Ready`, set `HlsPlaylistPath`, `PreviewPlaylistPath`, optionally clear/archive raw audio file in RustFS
-- [ ] On failure: `Status = Failed`, set `FailureReason` from stderr
-- [ ] Emit `TrackReady` event (new `OutboxMessage`) on success — ES/Qdrant consumers subscribe to this later
-- [x] Stuck track detector `BackgroundService`: `ProcessingStartedAt > 30 min` → mark Failed
-- [ ] Serilog logs FFmpeg exit code, duration, output path
+- [x] RabbitMQ consumer on queue `catalog-track-processing`, two tracks at a time, without the outbox transaction
+- [x] Download the raw file through `IObjectStorageService` to a temporary folder, and check its size and signature
+- [x] Create the full stream and the 30-second preview in one FFmpeg run (AAC 192 kbps, 6-second segments)
+- [x] Check the finished stream, because FFmpeg reports success on some corrupt files
+- [x] Upload HLS files to `audio/hls/{trackId}/{fileId}/`, playlists last
+- [x] Clean up temporary files
+- [x] On success: `Available`, playlist paths and real duration. The raw file is kept
+- [x] On bad audio: `Failed` with a readable reason. FFmpeg output goes to the logs only
+- [x] On temporary errors: back to `PendingValidation`, then `Failed` after 10 attempts
+- [x] `DetectStuckProcessingTracksJob` retries tracks stuck in `Processing`
+- [ ] Emit `TrackReadyEvent` *(deferred until something consumes it, such as search in Phase 5)*
 
 ---
 
@@ -550,14 +549,14 @@ Mutate data                             →  Command handler with full EF tracki
 ---
 
 ### P1 — Track Audio Validation & Status Sync `[Catalog]` (do before 2.3)
-**Why:** `BucketNotificationConsumer` publishes `TrackReadyForValidationEvent`, but nothing consumes it. `TrackFile.Status` never leaves `PendingUpload`, so `PublishAlbumCommand` (which requires all tracks `Available`) can never succeed, and `ReconcileStaleValidationsJob` re-publishes the same events forever.
+**Status:** done together with 2.3 in one consumer, except the image events below.
 
-- [ ] Catalog consumer for `TrackReadyForValidationEvent` → `ffprobe` the uploaded object (real audio, codec, duration)
-- [ ] On success: `FileMetadata` + `TrackFile` → `Processing`, set `Track.DurationSeconds`, publish a validated event that triggers 2.3
-- [ ] On failure: `FileMetadata` + `TrackFile` → `Failed` with `FailureReason`
-- [ ] Idempotent for re-delivered events
+- [x] Catalog consumer for `TrackReadyForValidationEvent` → `ffprobe` the uploaded object (real audio, codec, duration)
+- [x] On success: `FileMetadata` + `TrackFile` → `Processing`, set `Track.DurationSeconds`, publish a validated event that triggers 2.3
+- [x] On failure: `FileMetadata` + `TrackFile` → `Failed` with `FailureReason`
+- [x] Idempotent for re-delivered events
 - [ ] Stop publishing (or no-op consume) image `*ReadyForValidation` events, since images are validated in-API
-- [ ] xUnit tests
+- [x] xUnit tests
 
 ---
 

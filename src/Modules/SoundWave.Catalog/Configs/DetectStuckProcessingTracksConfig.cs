@@ -26,8 +26,8 @@ public sealed class DetectStuckProcessingTracksConfig
     public string CronExpression { get; set; } = "*/10 * * * *";
 
     /// <summary>
-    /// Timeout in minutes beyond which a track file stuck in Processing is marked Failed.
-    /// Defaults to 30 minutes.
+    /// Timeout in minutes beyond which a track file in Processing counts as stuck and is tried again.
+    /// Must be longer than <see cref="AudioProcessingConfig.TimeoutMinutes"/>. Defaults to 30 minutes.
     /// </summary>
     public int StuckTimeoutMinutes { get; set; } = 30;
 

@@ -88,7 +88,9 @@ public static class SharedKernelExtensions
 
         // Storage & Metadata repository
         services.AddScoped<IFileMetadataRepository, FileMetadataRepository>();
-        services.AddScoped<IObjectStorageService, ObjectStorageService>();
+        services.AddScoped<ObjectStorageService>();
+        services.AddScoped<IObjectStorageService>(sp => sp.GetRequiredService<ObjectStorageService>());
+        services.AddScoped<IFileTransferService>(sp => sp.GetRequiredService<ObjectStorageService>());
         services.AddOptions<JsonOptions>().Configure<IOptions<ObjectStorageConfig>>((json, storage) =>
             json.SerializerOptions.WritePublicImageUrls(storage.Value.GetPublicUrl));
 
@@ -120,11 +122,15 @@ public static class SharedKernelExtensions
     /// <param name="services">The service collection to register into.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configureBus">Optional delegate to register additional module-specific consumers.</param>
+    /// <param name="queuesWithoutOutbox">
+    /// Queues whose consumers run for minutes. The outbox would keep a database transaction open the whole time.
+    /// </param>
     /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddMassTransitBus(
         this IServiceCollection services,
         IConfiguration configuration,
-        Action<IBusRegistrationConfigurator>? configureBus = null)
+        Action<IBusRegistrationConfigurator>? configureBus = null,
+        params string[] queuesWithoutOutbox)
     {
         var rabbitConfig = configuration.GetSection(nameof(RabbitMqConfig)).Get<RabbitMqConfig>()
             ?? throw new InvalidOperationException("RabbitMqConfig section is missing.");
@@ -140,7 +146,7 @@ public static class SharedKernelExtensions
 
             x.AddConfigureEndpointsCallback((context, name, cfg) =>
             {
-                if (name != "s3-bucket-notifications")
+                if (name != SharedConstants.Messaging.BucketNotificationsQueue && !queuesWithoutOutbox.Contains(name))
                 {
                     cfg.UseEntityFrameworkOutbox<SharedKernelDbContext>(context);
                 }
@@ -166,14 +172,14 @@ public static class SharedKernelExtensions
                     intervalDelta: TimeSpan.FromSeconds(rabbitConfig.Retry.IntervalDeltaSeconds)
                 ));
 
-                cfg.ReceiveEndpoint("s3-bucket-notifications", e =>
+                cfg.ReceiveEndpoint(SharedConstants.Messaging.BucketNotificationsQueue, e =>
                 {
                     e.ConfigureConsumeTopology = false;
                     e.UseRawJsonDeserializer(RawSerializerOptions.AnyMessageType);
-                    e.Bind("s3-events", s =>
+                    e.Bind(SharedConstants.Messaging.BucketEventsExchange, s =>
                     {
                         s.ExchangeType = "topic";
-                        s.RoutingKey = "s3.events";
+                        s.RoutingKey = SharedConstants.Messaging.BucketEventsRoutingKey;
                         s.Durable = true;
                     });
                     e.ConfigureConsumer<BucketNotificationConsumer>(ctx);

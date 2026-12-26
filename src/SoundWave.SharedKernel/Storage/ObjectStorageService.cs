@@ -2,17 +2,46 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SoundWave.SharedKernel.Common;
 using SoundWave.SharedKernel.Storage.Configs;
+using System.Net;
 
 namespace SoundWave.SharedKernel.Storage;
 
 /// <summary>
-/// S3-compatible implementation of <see cref="IObjectStorageService"/> supporting RustFS, MinIO, and AWS S3.
+/// S3-compatible implementation of <see cref="IObjectStorageService"/> and <see cref="IFileTransferService"/>
+/// supporting RustFS, MinIO, and AWS S3.
 /// </summary>
-public class ObjectStorageService : IObjectStorageService
+public class ObjectStorageService : IObjectStorageService, IFileTransferService
 {
+    #region Constants
+
+    /// <summary>Maximum number of files uploaded concurrently by <see cref="UploadFilesAsync"/>.</summary>
+    private const int MaxConcurrentTransfers = 4;
+
+    /// <summary>Buffer size used when streaming object downloads to disk.</summary>
+    private const int CopyBufferSizeBytes = 81920;
+
+    /// <summary>Number of bytes in one megabyte.</summary>
+    private const long BytesPerMegabyte = 1024 * 1024;
+
+    /// <summary>Metadata key storing the associated SQL file identifier on uploaded objects.</summary>
+    private const string FileIdMetadataKey = "file-id";
+
+    /// <summary>HTTP scheme prefix used to choose the presigned URL protocol.</summary>
+    private const string HttpSchemePrefix = "http://";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>The AWS S3 client instance.</summary>
     private readonly IAmazonS3 _storageClient;
+
+    /// <summary>The object storage configuration options.</summary>
     private readonly ObjectStorageConfig _config;
+
+    /// <summary>The logger instance.</summary>
     private readonly ILogger<ObjectStorageService> _logger;
 
     /// <summary>
@@ -20,7 +49,9 @@ public class ObjectStorageService : IObjectStorageService
     /// The AWS SDK otherwise always signs <c>https</c>, which breaks plain-HTTP local storage.
     /// </summary>
     private Protocol PresignedUrlProtocol =>
-        _config.ServiceUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
+        _config.ServiceUrl.StartsWith(HttpSchemePrefix, StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
+
+    #endregion
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ObjectStorageService"/> class.
@@ -37,6 +68,8 @@ public class ObjectStorageService : IObjectStorageService
         _config = config.Value;
         _logger = logger;
     }
+
+    #region Public Methods
 
     /// <inheritdoc />
     public Task<string> GenerateUploadUrlAsync(
@@ -106,35 +139,8 @@ public class ObjectStorageService : IObjectStorageService
         IDictionary<string, string>? metadata = null,
         CancellationToken cancellationToken = default)
     {
-        if (content.CanSeek && content.Length > _config.MaxDirectUploadSizeBytes)
-        {
-            var sizeMb = content.Length / (1024 * 1024);
-            var maxMb = _config.MaxDirectUploadSizeBytes / (1024 * 1024);
-            _logger.LogWarning("Direct upload rejected for '{ObjectKey}': size {SizeMb}MB exceeds maximum limit of {MaxMb}MB", key, sizeMb, maxMb);
-            throw new InvalidOperationException($"Direct upload size ({sizeMb}MB) exceeds the maximum allowed limit of {maxMb}MB. Use presigned URL upload instead.");
-        }
-
         _logger.LogInformation("Uploading object '{ObjectKey}' (FileId: {FileId}, ContentType: {ContentType}) to bucket '{BucketName}'", key, fileId, contentType, _config.BucketName);
-
-        var putRequest = new PutObjectRequest
-        {
-            BucketName = _config.BucketName,
-            Key = key,
-            InputStream = content,
-            ContentType = contentType
-        };
-
-        putRequest.Metadata["file-id"] = fileId.ToString();
-
-        if (metadata != null)
-        {
-            foreach (var (metaKey, metaValue) in metadata)
-            {
-                putRequest.Metadata[metaKey] = metaValue;
-            }
-        }
-
-        await _storageClient.PutObjectAsync(putRequest, cancellationToken);
+        await PutObjectAsync(fileId, key, content, contentType, metadata, cancellationToken);
         _logger.LogInformation("Successfully uploaded object '{ObjectKey}' to bucket '{BucketName}'", key, _config.BucketName);
     }
 
@@ -160,7 +166,7 @@ public class ObjectStorageService : IObjectStorageService
             response = await _storageClient.GetObjectAsync(_config.BucketName, key, cancellationToken);
             return new ResponseDisposingStream(response.ResponseStream, response);
         }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             response?.Dispose();
             return null;
@@ -170,6 +176,74 @@ public class ObjectStorageService : IObjectStorageService
             response?.Dispose();
             throw;
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<SharedKernelError, long>> DownloadToFileAsync(
+        string key,
+        string destinationPath,
+        long maxSizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        GetObjectResponse response;
+        try
+        {
+            response = await _storageClient.GetObjectAsync(_config.BucketName, key, cancellationToken);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return Result<SharedKernelError, long>.Failure(SharedKernelError.FileNotFound, "The uploaded file could not be found.");
+        }
+
+        using (response)
+        {
+            if (response.ContentLength > maxSizeBytes)
+            {
+                return Result<SharedKernelError, long>.Failure(SharedKernelError.FileExceedsMaxSize, FormatMaxSizeMessage(maxSizeBytes));
+            }
+
+            var totalBytes = await CopyToFileWithLimitAsync(response.ResponseStream, destinationPath, maxSizeBytes, cancellationToken);
+            if (totalBytes is null)
+            {
+                return Result<SharedKernelError, long>.Failure(SharedKernelError.FileExceedsMaxSize, FormatMaxSizeMessage(maxSizeBytes));
+            }
+
+            return Result<SharedKernelError, long>.Success(totalBytes.Value);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task UploadFileAsync(
+        Guid fileId,
+        string key,
+        string localPath,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        await PutLocalFileAsync(fileId, key, localPath, contentType, cancellationToken);
+        _logger.LogInformation("Uploaded file '{ObjectKey}' (FileId: {FileId}, ContentType: {ContentType}) to bucket '{BucketName}'", key, fileId, contentType, _config.BucketName);
+    }
+
+    /// <inheritdoc />
+    public async Task UploadFilesAsync(
+        Guid fileId,
+        IReadOnlyList<LocalFileUpload> files,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        if (files.Count == 0)
+            return;
+
+        var parallelOptions = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = MaxConcurrentTransfers,
+            CancellationToken = cancellationToken
+        };
+
+        await Parallel.ForEachAsync(files, parallelOptions, async (item, token) =>
+            await PutLocalFileAsync(fileId, item.StorageKey, item.LocalPath, contentType, token));
+
+        _logger.LogInformation("Uploaded {FileCount} file(s) (FileId: {FileId}, ContentType: {ContentType}) to bucket '{BucketName}'", files.Count, fileId, contentType, _config.BucketName);
     }
 
     /// <inheritdoc />
@@ -208,7 +282,7 @@ public class ObjectStorageService : IObjectStorageService
                 _logger.LogInformation("Successfully deleted object '{ObjectKey}' from bucket '{BucketName}'", key, _config.BucketName);
             }
         }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             _logger.LogDebug("Object '{ObjectKey}' was already absent from bucket '{BucketName}'; skipping delete.", key, _config.BucketName);
         }
@@ -222,7 +296,7 @@ public class ObjectStorageService : IObjectStorageService
             await _storageClient.GetObjectMetadataAsync(_config.BucketName, key, cancellationToken);
             return true;
         }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             return false;
         }
@@ -235,32 +309,169 @@ public class ObjectStorageService : IObjectStorageService
     public Task<string> GeneratePublicUrlAsync(string key, CancellationToken cancellationToken = default) =>
         Task.FromResult(GetPublicUrl(key));
 
+    #endregion
+
+    #region Private Methods
+
+    /// <summary>
+    /// Streams an object response to disk and deletes the partial file if it exceeds <paramref name="maxSizeBytes"/>.
+    /// Returns the total bytes written, or null when the size limit was exceeded.
+    /// </summary>
+    private static async Task<long?> CopyToFileWithLimitAsync(
+        Stream source,
+        string destinationPath,
+        long maxSizeBytes,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new byte[CopyBufferSizeBytes];
+        long totalBytes = 0;
+        var exceeded = false;
+
+        await using (var destination = File.Create(destinationPath))
+        {
+            int bytesRead;
+            while ((bytesRead = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                totalBytes += bytesRead;
+                if (totalBytes > maxSizeBytes)
+                {
+                    exceeded = true;
+                    break;
+                }
+
+                await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+            }
+        }
+
+        if (exceeded)
+        {
+            File.Delete(destinationPath);
+            return null;
+        }
+
+        return totalBytes;
+    }
+
+    /// <summary>
+    /// Formats a readable error message for files that exceed the configured maximum size.
+    /// </summary>
+    private static string FormatMaxSizeMessage(long maxSizeBytes)
+        => maxSizeBytes >= BytesPerMegabyte
+            ? $"File exceeds the maximum allowed size of {maxSizeBytes / BytesPerMegabyte} MB."
+            : $"File exceeds the maximum allowed size of {maxSizeBytes} bytes.";
+
+    /// <summary>
+    /// Uploads one local file. Writes no log entry, because a track has many segments.
+    /// </summary>
+    private async Task PutLocalFileAsync(
+        Guid fileId,
+        string key,
+        string localPath,
+        string contentType,
+        CancellationToken cancellationToken)
+    {
+        await using var file = File.OpenRead(localPath);
+        await PutObjectAsync(fileId, key, file, contentType, metadata: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends one object to storage. Every upload ends here, so the size limit and the file id are always applied.
+    /// </summary>
+    private async Task PutObjectAsync(
+        Guid fileId,
+        string key,
+        Stream content,
+        string contentType,
+        IDictionary<string, string>? metadata,
+        CancellationToken cancellationToken)
+    {
+        if (content.CanSeek && content.Length > _config.MaxDirectUploadSizeBytes)
+        {
+            var sizeMb = content.Length / BytesPerMegabyte;
+            var maxMb = _config.MaxDirectUploadSizeBytes / BytesPerMegabyte;
+            _logger.LogWarning("Direct upload rejected for '{ObjectKey}': size {SizeMb}MB exceeds maximum limit of {MaxMb}MB", key, sizeMb, maxMb);
+            throw new InvalidOperationException($"Direct upload size ({sizeMb}MB) exceeds the maximum allowed limit of {maxMb}MB. Use presigned URL upload instead.");
+        }
+
+        var putRequest = new PutObjectRequest
+        {
+            BucketName = _config.BucketName,
+            Key = key,
+            InputStream = content,
+            ContentType = contentType
+        };
+
+        putRequest.Metadata[FileIdMetadataKey] = fileId.ToString();
+
+        if (metadata != null)
+        {
+            foreach (var (metaKey, metaValue) in metadata)
+            {
+                putRequest.Metadata[metaKey] = metaValue;
+            }
+        }
+
+        await _storageClient.PutObjectAsync(putRequest, cancellationToken);
+    }
+
+    /// <summary>
+    /// Wraps an S3 response stream so disposing the stream also disposes its owning <see cref="GetObjectResponse"/>.
+    /// </summary>
     private sealed class ResponseDisposingStream(Stream inner, IDisposable owner) : Stream
     {
+        /// <inheritdoc />
         public override bool CanRead => inner.CanRead;
+
+        /// <inheritdoc />
         public override bool CanSeek => inner.CanSeek;
+
+        /// <inheritdoc />
         public override bool CanWrite => inner.CanWrite;
+
+        /// <inheritdoc />
         public override long Length => inner.Length;
+
+        /// <inheritdoc />
         public override long Position
         {
             get => inner.Position;
             set => inner.Position = value;
         }
 
+        /// <inheritdoc />
         public override void Flush() => inner.Flush();
+
+        /// <inheritdoc />
         public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        /// <inheritdoc />
         public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        /// <inheritdoc />
         public override int Read(Span<byte> buffer) => inner.Read(buffer);
+
+        /// <inheritdoc />
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => inner.ReadAsync(buffer, offset, count, cancellationToken);
+
+        /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
             => inner.ReadAsync(buffer, cancellationToken);
+
+        /// <inheritdoc />
         public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+
+        /// <inheritdoc />
         public override void SetLength(long value) => inner.SetLength(value);
+
+        /// <inheritdoc />
         public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+        /// <inheritdoc />
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => inner.WriteAsync(buffer, offset, count, cancellationToken);
 
+        /// <inheritdoc />
         protected override void Dispose(bool disposing)
         {
             if (disposing)
@@ -271,6 +482,7 @@ public class ObjectStorageService : IObjectStorageService
             base.Dispose(disposing);
         }
 
+        /// <inheritdoc />
         public override async ValueTask DisposeAsync()
         {
             await inner.DisposeAsync();
@@ -278,4 +490,6 @@ public class ObjectStorageService : IObjectStorageService
             await base.DisposeAsync();
         }
     }
+
+    #endregion
 }

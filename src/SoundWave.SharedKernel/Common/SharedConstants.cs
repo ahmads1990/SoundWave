@@ -13,6 +13,18 @@ public static class SharedConstants
         public const string ReconcileStaleValidationsSection = "Jobs:ReconcileStaleValidations";
     }
 
+    public static class Messaging
+    {
+        /// <summary>Queue that receives upload and delete events from object storage.</summary>
+        public const string BucketNotificationsQueue = "s3-bucket-notifications";
+
+        /// <summary>Exchange that object storage publishes its events to.</summary>
+        public const string BucketEventsExchange = "s3-events";
+
+        /// <summary>Routing key of the object storage events.</summary>
+        public const string BucketEventsRoutingKey = "s3.events";
+    }
+
     public static class Caching
     {
         private const string JwtBlacklistPrefix = "blacklist:jti:";

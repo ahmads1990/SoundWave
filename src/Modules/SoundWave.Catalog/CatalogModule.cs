@@ -11,6 +11,7 @@ using SoundWave.Catalog.Data;
 using SoundWave.Catalog.Data.IRepository;
 using SoundWave.Catalog.Data.Repository;
 using SoundWave.Catalog.Jobs;
+using SoundWave.Catalog.Services;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Common;
 using System.Reflection;
@@ -27,6 +28,11 @@ public static class CatalogModule
     public static Assembly Assembly => typeof(CatalogModule).Assembly;
 
     /// <summary>
+    /// Queue of uploaded tracks waiting to be converted.
+    /// </summary>
+    public const string TrackProcessingQueue = "catalog-track-processing";
+
+    /// <summary>
     /// Registers all MassTransit consumers for the Catalog module.
     /// </summary>
     public static void RegisterConsumers(IBusRegistrationConfigurator configurator)
@@ -34,6 +40,7 @@ public static class CatalogModule
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationSubmittedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationApprovedEmailConsumer>();
         configurator.AddConsumer<Messaging.Consumers.ArtistApplicationRejectedEmailConsumer>();
+        configurator.AddConsumer<Messaging.Consumers.ProcessTrackAudioConsumer, Messaging.Consumers.ProcessTrackAudioQueueDefinition>();
     }
 
     /// <summary>
@@ -62,6 +69,11 @@ public static class CatalogModule
         // Repository registrations
         services.AddScoped(typeof(ICatalogRepository<>), typeof(CatalogRepository<>));
         services.AddScoped(typeof(ICatalogReadRepository<>), typeof(CatalogReadRepository<>));
+        services.AddScoped<ITrackFileRepository, TrackFileRepository>();
+
+        // Audio processing
+        services.Configure<AudioProcessingConfig>(configuration.GetSection(AudioProcessingConfig.SectionName));
+        services.AddScoped<IAudioTranscodingService, FFmpegAudioTranscodingService>();
 
         // Stuck-track detector job
         services.Configure<DetectStuckProcessingTracksConfig>(configuration.GetSection(DetectStuckProcessingTracksConfig.SectionPath));

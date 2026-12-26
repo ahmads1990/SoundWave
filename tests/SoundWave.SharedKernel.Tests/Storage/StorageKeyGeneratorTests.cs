@@ -59,18 +59,20 @@ public class StorageKeyGeneratorTests
     public void HlsPlaylist_ShouldFormatCorrectly()
     {
         var trackId = Guid.NewGuid();
-        var key = StorageKeyGenerator.HlsPlaylist(trackId);
+        var fileId = Guid.NewGuid();
 
-        Assert.Equal($"audio/hls/{trackId:N}/playlist.m3u8", key);
+        Assert.Equal($"audio/hls/{trackId:N}/{fileId:N}/playlist.m3u8", StorageKeyGenerator.HlsPlaylist(trackId, fileId));
+        Assert.Equal($"audio/hls/{trackId:N}/{fileId:N}/preview.m3u8", StorageKeyGenerator.PreviewPlaylist(trackId, fileId));
     }
 
     [Fact]
     public void HlsSegment_ShouldFormatCorrectly()
     {
         var trackId = Guid.NewGuid();
-        var key = StorageKeyGenerator.HlsSegment(trackId, 42);
+        var fileId = Guid.NewGuid();
 
-        Assert.Equal($"audio/hls/{trackId:N}/seg_42.ts", key);
+        Assert.Equal($"audio/hls/{trackId:N}/{fileId:N}/seg_42.ts", StorageKeyGenerator.HlsSegment(trackId, fileId, 42));
+        Assert.Equal($"audio/hls/{trackId:N}/{fileId:N}/preview_seg_42.ts", StorageKeyGenerator.PreviewSegment(trackId, fileId, 42));
     }
 
     [Fact]

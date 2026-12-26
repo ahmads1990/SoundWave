@@ -4,7 +4,7 @@ What SoundWave can do today, by module. How it works is in [architecture.md](arc
 
 ✅ Built · 🟡 Partly built · 📅 Planned
 
-**The main gap:** artists can upload audio, but **it isn't processed yet**, so new tracks can't be published or played. Processing is Phase 2.3, playback is 2.4–2.6.
+**The main gap:** artists can upload, process and publish music, but **listeners can't play it yet**. Playback is Phase 2.4–2.6.
 
 ## Accounts (Identity)
 
@@ -34,8 +34,8 @@ What SoundWave can do today, by module. How it works is in [architecture.md](arc
 | Create singles, EPs and albums | ✅ | |
 | Add, edit, move and delete tracks | ✅ | Featured artists and genres supported |
 | Upload audio, one track or many | ✅ | Straight to storage: MP3, FLAC, WAV, AAC or M4A, up to 50 MB |
-| Audio processing | 📅 | Being redesigned (roadmap 2.3) |
-| Track processing status | 🟡 | Works, but stops at waiting for validation |
+| Audio processing | ✅ | Full HLS stream and a 30-second preview |
+| Track processing status | 🟡 | Works, but shows `PendingUpload` until processing starts, even after the file has arrived |
 | Publish an album | ✅ | Primary artist only, once every track is ready |
 
 ## Playlists and library (Playlist)

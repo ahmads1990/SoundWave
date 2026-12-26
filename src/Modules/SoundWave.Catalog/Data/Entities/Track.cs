@@ -44,5 +44,6 @@ internal class Track : BaseEntity
         TrackFile.HlsPlaylistPath = null;
         TrackFile.PreviewPlaylistPath = null;
         TrackFile.ProcessingStartedAt = null;
+        TrackFile.ProcessingAttempts = 0;
     }
 }

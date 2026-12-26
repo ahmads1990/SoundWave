@@ -136,9 +136,25 @@ public class BucketNotificationConsumerTests
         _contextMock.Verify(c => c.Publish(It.IsAny<TrackReadyForValidationEvent>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>
+    /// The status is saved before the event is sent, so a retry after a failed send finds PendingValidation.
+    /// </summary>
+    [Fact]
+    public async Task Consume_ShouldSendEventAgain_WhenAlreadyPendingValidation()
+    {
+        SetupObjectCreatedMessage();
+        var metadata = SetupExistingMetadata(FileStatus.PendingValidation);
+
+        await BuildConsumer().Consume(_contextMock.Object);
+
+        metadata.Status.Should().Be(FileStatus.PendingValidation);
+        _contextMock.Verify(c => c.Publish(
+            It.Is<TrackReadyForValidationEvent>(e => e.FileId == metadata.Id),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Theory]
     [InlineData(FileStatus.Available)]         // direct upload, validated server-side before the PUT
-    [InlineData(FileStatus.PendingValidation)] // duplicate notification — must not bypass validation
     [InlineData(FileStatus.Processing)]
     [InlineData(FileStatus.Failed)]
     public async Task Consume_ShouldSkipWithoutStatusChange_WhenNotPendingUpload(FileStatus status)

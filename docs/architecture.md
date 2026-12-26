@@ -88,13 +88,11 @@ The outbox tables live in the `SharedKernel` schema. `BaseModuleDbContext` moves
 | `ArtistApplicationSubmittedEvent` | Catalog | Catalog: sends email |
 | `ArtistApplicationApprovedEvent` | Catalog | Catalog: sends email. Identity: gives the user the Artist role |
 | `ArtistApplicationRejectedEvent` | Catalog | Catalog: sends email |
-| `TrackReadyForValidationEvent` | SharedKernel storage | No consumer yet: audio processing is being redesigned |
+| `TrackReadyForValidationEvent` | SharedKernel storage | Catalog: checks the audio and converts it to HLS |
 
 Messages can arrive more than once, so **every consumer must be safe to run twice**.
 
 ## Audio upload and processing
-
-> **Not built right now.** Uploads work and stop at `PendingValidation`. The Catalog consumer below is being redesigned (roadmap 2.3), so this describes the goal.
 
 ```mermaid
 sequenceDiagram
@@ -119,7 +117,11 @@ sequenceDiagram
 **Statuses:** `PendingUpload` → `PendingValidation` → `Processing` → `Available` or `Failed`.
 
 - **Output:** a full HLS stream and a 30-second preview, as AAC at 192 kbps in 6-second segments by default.
-- **Bad audio** is marked `Failed` with a reason. **Temporary errors** put the track back to `PendingValidation` and are retried.
+- **Storage:** each upload has its own folder, `audio/hls/{trackId}/{fileId}/`, so a new upload never mixes with an old one.
+- **Bad audio** is marked `Failed` with a reason the artist can read. **Temporary errors** put the track back to `PendingValidation` and are retried, up to 10 attempts in total.
+- **Two tracks are converted at once.** The rest wait in the `catalog-track-processing` queue.
+- **This queue doesn't use the outbox**, which would keep a database transaction open during the whole conversion. The consumer saves its status in short steps instead and publishes no events.
+- **Catalog updates `FileMetadata`** through `IFileMetadataRepository`, the shared way for modules to change file records.
 - **Claiming a track is atomic**, so two consumers can't process it at once.
 - **An album can't be published** until all its tracks are `Available`.
 
@@ -129,7 +131,7 @@ Three Hangfire jobs repair uploads that get stuck:
 |---|---|---|
 | `CleanupStaleUploads` | Daily at 03:00 | Expires abandoned uploads, rescues ones that did arrive |
 | `ReconcileStaleValidations` | Every 15 minutes | Sends lost validation events again |
-| `DetectStuckProcessingTracks` | Every 10 minutes | Fails tracks stuck in processing |
+| `DetectStuckProcessingTracks` | Every 10 minutes | Retries tracks stuck in processing, or fails them after the last attempt |
 
 Request-level detail: [single upload](single-track-upload-flow.md), [batch upload](batch-track-upload-flow.md).
 

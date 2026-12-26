@@ -74,7 +74,7 @@ builder.Services.AddMassTransitBus(builder.Configuration, x =>
     IdentityModule.RegisterConsumers(x);
     CatalogModule.RegisterConsumers(x);
     PlaylistModule.RegisterConsumers(x);
-});
+}, queuesWithoutOutbox: CatalogModule.TrackProcessingQueue);
 
 // ── MediatR — one line per module assembly ───────────────────────────────────
 builder.Services.AddMediatR(cfg =>
