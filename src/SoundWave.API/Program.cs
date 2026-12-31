@@ -11,6 +11,7 @@ using SoundWave.Identity;
 using SoundWave.Playlist;
 using SoundWave.SharedKernel;
 using SoundWave.SharedKernel.Behaviors;
+using SoundWave.Streaming;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,6 +59,9 @@ builder.Services.AddCatalogModuleServices(builder.Configuration);
 // Playlist Module Wiring
 builder.Services.AddPlaylistModuleServices(builder.Configuration);
 
+// Streaming Module Wiring
+builder.Services.AddStreamingModuleServices(builder.Configuration);
+
 // ── Mapster — scan module assemblies for IRegister mapping configs ───────────
 TypeAdapterConfig.GlobalSettings.Scan(IdentityModule.Assembly, CatalogModule.Assembly, PlaylistModule.Assembly);
 
@@ -82,6 +86,7 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(IdentityModule.Assembly);
     cfg.RegisterServicesFromAssembly(CatalogModule.Assembly);
     cfg.RegisterServicesFromAssembly(PlaylistModule.Assembly);
+    cfg.RegisterServicesFromAssembly(StreamingModule.Assembly);
     cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));      // First: wraps full pipeline
 });
 
@@ -164,5 +169,6 @@ var api = app.MapGroup("api");
 IdentityModule.MapEndpoints(api);
 CatalogModule.MapEndpoints(api);
 PlaylistModule.MapEndpoints(api);
+StreamingModule.MapEndpoints(api);
 
 app.Run();
