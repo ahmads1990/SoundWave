@@ -37,9 +37,9 @@ internal static class Constants
         #region Constants
 
         /// <summary>
-        /// Route name for loading the playlist of a started playback.
+        /// Route name for loading the HLS playlist of a started playback.
         /// </summary>
-        public const string GetPlaybackPlaylist = "GetPlaybackPlaylist";
+        public const string GetPlaybackHlsPlaylist = "GetPlaybackHlsPlaylist";
 
         #endregion
     }

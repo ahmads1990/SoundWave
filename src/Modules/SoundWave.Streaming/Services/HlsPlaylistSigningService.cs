@@ -7,6 +7,20 @@ namespace SoundWave.Streaming.Services;
 /// <summary>
 /// Turns a stored HLS playlist into one the player can use, by replacing each segment name with a temporary download link.
 /// </summary>
+/// <remarks>
+/// Input stored in RustFS (<c>audio/hls/{trackId}/{fileId}/playlist.m3u8</c>):
+/// <code>
+/// #EXTM3U
+/// #EXTINF:6.000,
+/// seg_0.ts
+/// </code>
+/// Output returned to <c>hls.js</c> (audio chunks download straight from RustFS, never through the API):
+/// <code>
+/// #EXTM3U
+/// #EXTINF:6.000,
+/// http://localhost:9000/soundwave-storage/audio/hls/{trackId}/{fileId}/seg_0.ts?X-Amz-Signature=...
+/// </code>
+/// </remarks>
 /// <param name="storageService">Creates the temporary links.</param>
 internal sealed partial class HlsPlaylistSigningService(IObjectStorageService storageService) : IHlsPlaylistSigningService
 {
@@ -24,13 +38,14 @@ internal sealed partial class HlsPlaylistSigningService(IObjectStorageService st
 
         foreach (var line in playlist.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
+            // Tag lines (#EXTM3U, #EXTINF, #EXT-X-ENDLIST, etc.) stay unchanged
             if (line.StartsWith('#'))
             {
                 result.Append(line).Append('\n');
                 continue;
             }
 
-            // Anything else could sign a file outside this folder
+            // Plain .ts filename in the same folder only — rejects traversal (../other/seg_0.ts) or external URLs so we never sign another file
             if (!SegmentName().IsMatch(line))
                 throw new InvalidDataException($"Playlist '{playlistKey}' has an unexpected line: '{line}'.");
 
