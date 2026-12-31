@@ -217,6 +217,21 @@ RustFS S3 Bucket: soundwave-storage/
 
 ---
 
+### 2.7 — Multiple Audio Qualities `[Catalog]` `[Streaming]` `[Frontend]`
+**Goal:** Offer each track in several qualities, so the player can switch when the connection changes. Start after a real song plays with the current single quality (2.4 and the basic player in 2.6).  
+**Qualities:** AAC at 96, 160 and 320 kbps. The guest preview keeps one quality.
+
+- [ ] Convert each upload to all qualities in the same FFmpeg run, with segments cut at the same points
+- [ ] Skip qualities above the bitrate of the uploaded file, but always create at least one
+- [ ] Store each quality in its own folder, plus a `master.m3u8` that lists them, uploaded last
+- [ ] Return the list of qualities from the existing playlist address, and add an endpoint for the playlist of one quality
+- [ ] Apply the same access rules and temporary links to every quality
+- [ ] Convert existing tracks again from their raw files
+- [ ] Quality setting in the player: Auto, Low, Normal, High
+- [ ] xUnit tests
+
+---
+
 ## Phase 3 — Social & Notifications
 > **Goal:** Following system, artist posts, notification bell, home feed, collaborative playlists.  
 > **New technologies:** SignalR (`NotificationHub`), RabbitMQ fan-out consumers for notifications  
@@ -451,7 +466,6 @@ RustFS S3 Bucket: soundwave-storage/
 ## 💡 Backlog & Future Enhancements (Post-MVP)
 
 ### 🎧 Audio & Streaming Enhancements
-- [ ] **Multi-bitrate Adaptive HLS (ABR)**: Transcode to 64kbps, 128kbps, and 320kbps streams dynamically adapting to network conditions.
 - [ ] **Waveform Extraction**: Pre-calculate audio amplitude peaks during FFmpeg transcode (JSON/SVG) for rich visual scrubbers.
 - [ ] **Audio Normalization**: EBU R128 / ReplayGain loudness normalization across all tracks.
 - [ ] **Lossless / Hi-Fi Tier**: Support FLAC audio pass-through streaming for premium subscribers.
@@ -481,6 +495,13 @@ RustFS S3 Bucket: soundwave-storage/
 - [ ] **Response Compression**: Add Brotli / Gzip response compression middleware for API responses.
 - [ ] **CORS Configuration**: Configure strict origin/headers/methods CORS policies locked down per deployment environment.
 - [ ] **Per-Endpoint Request Size Limits**: Enforce granular request body limits (e.g. 5MB) on image upload endpoints.
+
+### 🧹 Codebase Cleanup & Style
+- [ ] **`Constants.cs` & DbContext Regions**: Add `#region` blocks for each major constant section in `Constants.cs` and for external lookups (and other logical groups) in `*DbContext` / `*ReadDbContext` classes across modules.
+- [ ] **Remove External Table Magic Strings in DbContexts**: Replace hardcoded external table and schema string literals (e.g. `ToTable("Tracks", ...)`, `ToTable("Users", "Auth")`) in lookup mappings with centralized constants.
+- [ ] **Explicit Class Naming Audit**: Rename vague classes (such as `PlaylistLinkWriter`) to include an explicit role suffix (`Service`, `Helper`, etc.) and clearly describe what they operate on and where.
+- [ ] **Move Lookups Outside `Data/Entities/`**: Move cross-module read-only lookup folders out of `Data/Entities/Lookups/` into `Data/Lookups/` across modules (`Catalog`, `Streaming`) so read-only lookups stay separate from owned domain entities.
+- [ ] **Remove / Optimize Stored S3 Keys in Database**: Review and eliminate redundant S3 object key columns stored in SQL tables (such as deterministic keys like `HlsPlaylistPath`, `PreviewPlaylistPath`, or image paths that can be derived via `StorageKeyGenerator` from IDs or stored more compactly).
 
 ---
 
