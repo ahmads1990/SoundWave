@@ -14,4 +14,6 @@ export interface PlaybackState {
   isShuffle: boolean;
   queue: TrackDto[];
   queueIndex: number;
+  isPreview: boolean;
+  error: string | null;
 }

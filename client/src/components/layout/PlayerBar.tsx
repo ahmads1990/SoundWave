@@ -2,6 +2,7 @@ import {
   Heart,
   Laptop2,
   ListMusic,
+  Loader2,
   Maximize2,
   Mic2,
   Pause,
@@ -30,12 +31,15 @@ export const PlayerBar: React.FC = () => {
   const {
     currentTrack,
     isPlaying,
+    isBuffering,
     currentTime,
     duration,
     volume,
     isMuted,
     repeatMode,
     isShuffle,
+    isPreview,
+    error,
     togglePlay,
     seek,
     setVolume,
@@ -73,12 +77,19 @@ export const PlayerBar: React.FC = () => {
         </div>
 
         <div className="flex flex-col min-w-0">
-          <Link
-            to={`/track/${currentTrack.id}`}
-            className="text-sm font-semibold text-white hover:underline truncate"
-          >
-            {currentTrack.title}
-          </Link>
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              to={`/track/${currentTrack.id}`}
+              className="text-sm font-semibold text-white hover:underline truncate"
+            >
+              {currentTrack.title}
+            </Link>
+            {isPreview && (
+              <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold uppercase tracking-wide text-white/90 shrink-0">
+                Preview
+              </span>
+            )}
+          </div>
           <Link
             to={`/artist/${currentTrack.artistId}`}
             className="text-xs text-spotify-muted hover:underline hover:text-white truncate"
@@ -126,10 +137,13 @@ export const PlayerBar: React.FC = () => {
 
           <button
             onClick={togglePlay}
-            title={isPlaying ? 'Pause' : 'Play'}
+            title={isBuffering ? 'Loading' : isPlaying ? 'Pause' : 'Play'}
+            aria-busy={isBuffering}
             className="flex items-center justify-center w-8 h-8 rounded-full bg-white hover:scale-105 text-black transition-all active:scale-95 shadow-md cursor-pointer"
           >
-            {isPlaying ? (
+            {isBuffering ? (
+              <Loader2 className="w-4 h-4 animate-spin text-black" />
+            ) : isPlaying ? (
               <Pause className="w-4 h-4 fill-black text-black" />
             ) : (
               <Play className="w-4 h-4 fill-black text-black ml-0.5" />
@@ -160,32 +174,41 @@ export const PlayerBar: React.FC = () => {
           </button>
         </div>
 
-        {/* Progress Bar & Timestamps */}
-        <div className="flex items-center gap-2 w-full text-xs text-spotify-muted font-medium">
-          <span className="w-10 text-right tabular-nums">{formatTime(currentTime)}</span>
+        {/* Progress Bar & Timestamps (or playback error) */}
+        {error ? (
+          <div
+            role="alert"
+            className="text-xs font-medium text-red-400 truncate max-w-full"
+          >
+            {error}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 w-full text-xs text-spotify-muted font-medium">
+            <span className="w-10 text-right tabular-nums">{formatTime(currentTime)}</span>
 
-          <div className="relative flex-1 flex items-center group py-2 cursor-pointer">
-            {/* Background track */}
-            <div className="w-full h-1 rounded-full bg-white/20 overflow-hidden">
-              <div
-                className="h-full bg-white group-hover:bg-spotify-green transition-colors rounded-full"
-                style={{ width: `${progressPercent}%` }}
+            <div className="relative flex-1 flex items-center group py-2 cursor-pointer">
+              {/* Background track */}
+              <div className="w-full h-1 rounded-full bg-white/20 overflow-hidden">
+                <div
+                  className="h-full bg-white group-hover:bg-spotify-green transition-colors rounded-full"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              {/* Slider input */}
+              <input
+                type="range"
+                min={0}
+                max={duration || 100}
+                value={currentTime}
+                onChange={(e) => seek(Number(e.target.value))}
+                className="spotify-slider absolute inset-0 opacity-0 cursor-pointer"
               />
             </div>
 
-            {/* Slider input */}
-            <input
-              type="range"
-              min={0}
-              max={duration || 100}
-              value={currentTime}
-              onChange={(e) => seek(Number(e.target.value))}
-              className="spotify-slider absolute inset-0 opacity-0 cursor-pointer"
-            />
+            <span className="w-10 text-left tabular-nums">{formatTime(duration)}</span>
           </div>
-
-          <span className="w-10 text-left tabular-nums">{formatTime(duration)}</span>
-        </div>
+        )}
       </div>
 
       {/* Right: Auxiliary Controls & Volume */}
