@@ -22,10 +22,49 @@ internal static class Constants
     /// </summary>
     public const string AdminRole = "Admin";
 
+    #endregion
+
+    #region ExternalTables
+
     /// <summary>
-    /// Schema that owns the tables behind the lookups.
+    /// Table and schema names owned by other modules and mapped by read-only lookups.
     /// </summary>
-    public const string CatalogSchemaName = "Catalog";
+    internal static class ExternalTables
+    {
+        #region Constants
+
+        /// <summary>
+        /// Schema that owns the tables behind the Catalog lookups.
+        /// </summary>
+        public const string CatalogSchema = "Catalog";
+
+        /// <summary>
+        /// Tracks table in the Catalog schema.
+        /// </summary>
+        public const string Tracks = "Tracks";
+
+        /// <summary>
+        /// Track audio files table in the Catalog schema.
+        /// </summary>
+        public const string TrackFiles = "TrackFiles";
+
+        /// <summary>
+        /// Albums table in the Catalog schema.
+        /// </summary>
+        public const string Albums = "Albums";
+
+        /// <summary>
+        /// Album-to-artist join table in the Catalog schema.
+        /// </summary>
+        public const string AlbumArtists = "AlbumArtists";
+
+        /// <summary>
+        /// Artists table in the Catalog schema.
+        /// </summary>
+        public const string Artists = "Artists";
+
+        #endregion
+    }
 
     #endregion
 

@@ -55,7 +55,7 @@ internal class CatalogReadDbContext : BaseModuleReadDbContext
 
         modelBuilder.Entity<UserLookup>(builder =>
         {
-            builder.ToTable("Users", "Auth");
+            builder.ToTable(Constants.ExternalTables.Users, Constants.ExternalTables.AuthSchema);
             builder.HasKey(u => u.Id);
             builder.Property(u => u.Email).IsRequired().HasMaxLength(256);
             builder.HasOne(u => u.Profile)
@@ -65,7 +65,7 @@ internal class CatalogReadDbContext : BaseModuleReadDbContext
 
         modelBuilder.Entity<UserProfileLookup>(builder =>
         {
-            builder.ToTable("UserProfiles", "Auth");
+            builder.ToTable(Constants.ExternalTables.UserProfiles, Constants.ExternalTables.AuthSchema);
             builder.HasKey(p => p.Id);
             builder.Property(p => p.FirstName).HasMaxLength(100);
             builder.Property(p => p.LastName).HasMaxLength(100);

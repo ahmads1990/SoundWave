@@ -19,6 +19,35 @@ internal static class Constants
 
     #endregion
 
+    #region ExternalTables
+
+    /// <summary>
+    /// Table and schema names owned by other modules and mapped by read-only lookups.
+    /// </summary>
+    internal static class ExternalTables
+    {
+        #region Constants
+
+        /// <summary>
+        /// Schema owning Identity user tables.
+        /// </summary>
+        internal const string AuthSchema = "Auth";
+
+        /// <summary>
+        /// Users table in the Auth schema.
+        /// </summary>
+        internal const string Users = "Users";
+
+        /// <summary>
+        /// User profiles table in the Auth schema.
+        /// </summary>
+        internal const string UserProfiles = "UserProfiles";
+
+        #endregion
+    }
+
+    #endregion
+
     #region Jobs
 
     internal static class Jobs

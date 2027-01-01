@@ -35,7 +35,7 @@ internal class StreamingReadDbContext(DbContextOptions<StreamingReadDbContext> o
         // The shared soft-delete filter only covers BaseEntity, so each lookup needs its own.
         modelBuilder.Entity<TrackLookup>(builder =>
         {
-            builder.ToTable("Tracks", Constants.CatalogSchemaName);
+            builder.ToTable(Constants.ExternalTables.Tracks, Constants.ExternalTables.CatalogSchema);
             builder.HasKey(track => track.Id);
             builder.HasQueryFilter(track => !track.IsDeleted);
             builder.HasOne(track => track.Album).WithMany().HasForeignKey(track => track.AlbumId);
@@ -44,7 +44,7 @@ internal class StreamingReadDbContext(DbContextOptions<StreamingReadDbContext> o
 
         modelBuilder.Entity<TrackFileLookup>(builder =>
         {
-            builder.ToTable("TrackFiles", Constants.CatalogSchemaName);
+            builder.ToTable(Constants.ExternalTables.TrackFiles, Constants.ExternalTables.CatalogSchema);
             builder.HasKey(file => file.TrackId);
             builder.HasQueryFilter(file => !file.IsDeleted);
             builder.Property(file => file.Status).HasConversion<string>();
@@ -52,7 +52,7 @@ internal class StreamingReadDbContext(DbContextOptions<StreamingReadDbContext> o
 
         modelBuilder.Entity<AlbumLookup>(builder =>
         {
-            builder.ToTable("Albums", Constants.CatalogSchemaName);
+            builder.ToTable(Constants.ExternalTables.Albums, Constants.ExternalTables.CatalogSchema);
             builder.HasKey(album => album.Id);
             builder.HasQueryFilter(album => !album.IsDeleted);
             builder.HasMany(album => album.AlbumArtists).WithOne().HasForeignKey(link => link.AlbumId);
@@ -60,14 +60,14 @@ internal class StreamingReadDbContext(DbContextOptions<StreamingReadDbContext> o
 
         modelBuilder.Entity<AlbumArtistLookup>(builder =>
         {
-            builder.ToTable("AlbumArtists", Constants.CatalogSchemaName);
+            builder.ToTable(Constants.ExternalTables.AlbumArtists, Constants.ExternalTables.CatalogSchema);
             builder.HasKey(link => new { link.AlbumId, link.ArtistId });
             builder.HasOne(link => link.Artist).WithMany().HasForeignKey(link => link.ArtistId);
         });
 
         modelBuilder.Entity<ArtistLookup>(builder =>
         {
-            builder.ToTable("Artists", Constants.CatalogSchemaName);
+            builder.ToTable(Constants.ExternalTables.Artists, Constants.ExternalTables.CatalogSchema);
             builder.HasKey(artist => artist.Id);
             builder.HasQueryFilter(artist => !artist.IsDeleted);
         });
