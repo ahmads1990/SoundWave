@@ -12,13 +12,44 @@ namespace SoundWave.API.Data;
 // Each module's IEntityTypeConfiguration<T> files declare their own schema via ToTable("X", "Schema").
 public class AppDbContext : DbContext
 {
+    #region Fields
+
     private readonly ICurrentUserService _currentUserService;
+
+    #endregion
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserService currentUserService)
         : base(options)
     {
         _currentUserService = currentUserService;
     }
+
+    #region Public Methods
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var currentUserId = _currentUserService.UserId;
+
+        foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedBy = currentUserId;
+                entry.Entity.CreatedDate = DateTime.UtcNow;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedBy = currentUserId;
+                entry.Entity.UpdatedDate = DateTime.UtcNow;
+            }
+        }
+
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    #endregion
+
+    #region Private Methods
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,24 +80,5 @@ public class AppDbContext : DbContext
         // modelBuilder.ApplyConfigurationsFromAssembly(AnalyticsModule.Assembly);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        var currentUserId = _currentUserService.UserId;
-
-        foreach (var entry in ChangeTracker.Entries<BaseEntity>())
-        {
-            if (entry.State == EntityState.Added)
-            {
-                entry.Entity.CreatedBy = currentUserId;
-                entry.Entity.CreatedDate = DateTime.UtcNow;
-            }
-            else if (entry.State == EntityState.Modified)
-            {
-                entry.Entity.UpdatedBy = currentUserId;
-                entry.Entity.UpdatedDate = DateTime.UtcNow;
-            }
-        }
-
-        return base.SaveChangesAsync(cancellationToken);
-    }
+    #endregion
 }

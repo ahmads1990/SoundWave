@@ -2,11 +2,9 @@ namespace SoundWave.Identity.Common;
 
 internal class Constants
 {
+    #region General
+
     internal const string SCHEMA_NAME = "Auth";
-    internal static class Tags
-    {
-        internal const string Auth = "Auth";
-    }
 
     /// <summary>
     /// The root directory containing the module's email templates at runtime.
@@ -16,6 +14,19 @@ internal class Constants
         "Templates",
         "Identity"
     );
+
+    #endregion
+
+    #region Tags
+
+    internal static class Tags
+    {
+        internal const string Auth = "Auth";
+    }
+
+    #endregion
+
+    #region Lockout & OTP
 
     internal const int MAX_FAILED_LOGIN_ATTEMPTS = 5;
 
@@ -28,6 +39,10 @@ internal class Constants
     internal const int SOFT_LOCKOUT_DURATION_MINUTES = 60;
 
     internal const int HARD_LOCKOUT_DURATION_YEARS = 100;
+
+    #endregion
+
+    #region Caching
 
     internal static class Caching
     {
@@ -55,6 +70,10 @@ internal class Constants
         internal static string GetOtpEmailCooldownKey(string purpose, string email) => $"{OtpEmailCooldownPrefix}{purpose}:{email.Trim().ToLowerInvariant()}";
     }
 
+    #endregion
+
+    #region Email
+
     internal static class Email
     {
         internal static class Subjects
@@ -73,6 +92,10 @@ internal class Constants
         }
     }
 
+    #endregion
+
+    #region MessageBus
+
     internal static class MessageBus
     {
         /// <summary>Topic exchange for all Identity module events.</summary>
@@ -83,4 +106,6 @@ internal class Constants
             internal const string UserRegistered = "user.registered";
         }
     }
+
+    #endregion
 }

@@ -16,6 +16,8 @@ internal class CatalogReadDbContext : BaseModuleReadDbContext
 {
     protected override string SchemaName => Constants.SCHEMA_NAME;
 
+    #region Entities
+
     public DbSet<Genre> Genres { get; set; } = default!;
     public DbSet<Artist> Artists { get; set; } = default!;
     public DbSet<ArtistAccountApproval> ArtistAccountApprovals { get; set; } = default!;
@@ -27,6 +29,10 @@ internal class CatalogReadDbContext : BaseModuleReadDbContext
     public DbSet<TrackGenre> TrackGenres { get; set; } = default!;
     public DbSet<AlbumGenre> AlbumGenres { get; set; } = default!;
 
+    #endregion
+
+    #region External Lookups
+
     /// <summary>
     /// Read-only cross-module lookup for Auth.Users.
     /// </summary>
@@ -37,7 +43,11 @@ internal class CatalogReadDbContext : BaseModuleReadDbContext
     /// </summary>
     public DbSet<UserProfileLookup> UserProfiles { get; set; } = default!;
 
+    #endregion
+
     public CatalogReadDbContext(DbContextOptions<CatalogReadDbContext> options) : base(options) { }
+
+    #region Private Methods
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -61,4 +71,6 @@ internal class CatalogReadDbContext : BaseModuleReadDbContext
             builder.Property(p => p.LastName).HasMaxLength(100);
         });
     }
+
+    #endregion
 }

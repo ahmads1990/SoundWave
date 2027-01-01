@@ -15,12 +15,16 @@ internal class PlaylistReadDbContext : BaseModuleReadDbContext
 {
     protected override string SchemaName => Constants.SCHEMA_NAME;
 
+    #region Entities
+
     public DbSet<Entities.Playlist> Playlists { get; set; } = default!;
     public DbSet<PlaylistTrack> PlaylistTracks { get; set; } = default!;
     public DbSet<LikedTrack> LikedTracks { get; set; } = default!;
     public DbSet<LikedAlbum> LikedAlbums { get; set; } = default!;
     public DbSet<LikedPlaylist> LikedPlaylists { get; set; } = default!;
     public DbSet<PlaylistCollaborator> PlaylistCollaborators { get; set; } = default!;
+
+    #endregion
 
     public PlaylistReadDbContext(DbContextOptions<PlaylistReadDbContext> options) : base(options) { }
 }

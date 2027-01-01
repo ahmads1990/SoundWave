@@ -15,10 +15,14 @@ internal class StreamingReadDbContext(DbContextOptions<StreamingReadDbContext> o
     /// <inheritdoc />
     protected override string SchemaName => Constants.SCHEMA_NAME;
 
+    #region External Lookups
+
     /// <summary>
     /// Tracks owned by the Catalog module.
     /// </summary>
     public DbSet<TrackLookup> Tracks { get; set; } = default!;
+
+    #endregion
 
     #region Private Methods
 

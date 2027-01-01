@@ -14,10 +14,14 @@ public class SharedKernelDbContext : BaseModuleDbContext
     /// <inheritdoc />
     protected override string SchemaName => SharedConstants.SchemaName;
 
+    #region Entities
+
     /// <summary>
     /// Gets or sets the database set of file metadata records.
     /// </summary>
     public DbSet<FileMetadata> FileMetadata { get; set; } = null!;
+
+    #endregion
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SharedKernelDbContext"/> class.

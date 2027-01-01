@@ -4,20 +4,9 @@ namespace SoundWave.Catalog.Common;
 
 internal static class Constants
 {
+    #region General
+
     internal const string SCHEMA_NAME = "Catalog";
-
-    internal static class Jobs
-    {
-        internal const string DetectStuckProcessingTracksSection = "Jobs:DetectStuckProcessingTracks";
-    }
-
-    internal static class Tags
-    {
-        internal const string Genres = "Genres";
-        internal const string Albums = "Albums";
-        internal const string Tracks = "Tracks";
-        internal const string Artists = "Artists";
-    }
 
     /// <summary>
     /// The root directory containing the module's email templates at runtime.
@@ -27,6 +16,31 @@ internal static class Constants
         "Templates",
         "Catalog"
     );
+
+    #endregion
+
+    #region Jobs
+
+    internal static class Jobs
+    {
+        internal const string DetectStuckProcessingTracksSection = "Jobs:DetectStuckProcessingTracks";
+    }
+
+    #endregion
+
+    #region Tags
+
+    internal static class Tags
+    {
+        internal const string Genres = "Genres";
+        internal const string Albums = "Albums";
+        internal const string Tracks = "Tracks";
+        internal const string Artists = "Artists";
+    }
+
+    #endregion
+
+    #region Email
 
     internal static class Email
     {
@@ -44,6 +58,10 @@ internal static class Constants
             internal const string Reason = "Reason";
         }
     }
+
+    #endregion
+
+    #region Caching
 
     internal static class Caching
     {
@@ -75,4 +93,6 @@ internal static class Constants
         internal static string GetListAlbumsKey(int pageIndex, int pageSize, string? title, int? genreId, Guid? artistId, bool? isPublished, AlbumType? albumType, string? orderBy, SortingDirection sortDirection, string version = "0")
             => $"{AlbumsListPrefix}v:{version}:idx:{pageIndex}:sz:{pageSize}:title:{title}:genre:{genreId}:artist:{artistId}:pub:{isPublished}:type:{albumType}:order:{orderBy}:dir:{sortDirection}";
     }
+
+    #endregion
 }

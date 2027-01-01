@@ -15,6 +15,8 @@ internal class CatalogDbContext : BaseModuleDbContext
 {
     protected override string SchemaName => Constants.SCHEMA_NAME;
 
+    #region Entities
+
     public DbSet<Genre> Genres { get; set; } = default!;
     public DbSet<Artist> Artists { get; set; } = default!;
     public DbSet<ArtistAccountApproval> ArtistAccountApprovals { get; set; } = default!;
@@ -25,6 +27,8 @@ internal class CatalogDbContext : BaseModuleDbContext
     public DbSet<TrackArtist> TrackArtists { get; set; } = default!;
     public DbSet<TrackGenre> TrackGenres { get; set; } = default!;
     public DbSet<AlbumGenre> AlbumGenres { get; set; } = default!;
+
+    #endregion
 
     public CatalogDbContext(
         DbContextOptions<CatalogDbContext> options,

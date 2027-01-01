@@ -5,7 +5,7 @@ namespace SoundWave.Streaming.Common;
 /// </summary>
 internal static class Constants
 {
-    #region Constants
+    #region General
 
     /// <summary>
     /// Database schema of the module's own tables.
@@ -29,6 +29,8 @@ internal static class Constants
 
     #endregion
 
+    #region Routes
+
     /// <summary>
     /// Named endpoints used to build URLs without duplicating route paths.
     /// </summary>
@@ -43,6 +45,10 @@ internal static class Constants
 
         #endregion
     }
+
+    #endregion
+
+    #region Http
 
     /// <summary>
     /// HTTP media types and cache header values used by Streaming endpoints.
@@ -63,6 +69,10 @@ internal static class Constants
 
         #endregion
     }
+
+    #endregion
+
+    #region Caching
 
     /// <summary>
     /// Redis keys of the module.
@@ -86,4 +96,6 @@ internal static class Constants
 
         #endregion
     }
+
+    #endregion
 }
