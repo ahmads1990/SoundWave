@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Contracts.IntegrationEvents;
 using SoundWave.Catalog.Data;
-using SoundWave.Catalog.Data.Entities.Lookups;
+using SoundWave.Catalog.Data.Lookups;
 using SoundWave.SharedKernel.Email;
 
 namespace SoundWave.Catalog.Messaging.Consumers;

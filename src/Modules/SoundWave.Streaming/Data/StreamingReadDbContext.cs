@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SoundWave.SharedKernel.Data;
 using SoundWave.Streaming.Common;
-using SoundWave.Streaming.Data.Entities.Lookups;
+using SoundWave.Streaming.Data.Lookups;
 
 namespace SoundWave.Streaming.Data;
 

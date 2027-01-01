@@ -1,4 +1,4 @@
-namespace SoundWave.Streaming.Data.Entities.Lookups;
+namespace SoundWave.Streaming.Data.Lookups;
 
 /// <summary>
 /// Read-only view of the link between an album and one of its artists.

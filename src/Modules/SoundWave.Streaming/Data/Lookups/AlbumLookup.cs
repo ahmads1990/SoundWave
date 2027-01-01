@@ -1,4 +1,4 @@
-namespace SoundWave.Streaming.Data.Entities.Lookups;
+namespace SoundWave.Streaming.Data.Lookups;
 
 /// <summary>
 /// Read-only view of an album in the Catalog schema.

@@ -1,6 +1,6 @@
 using SoundWave.SharedKernel.Common;
 
-namespace SoundWave.Streaming.Data.Entities.Lookups;
+namespace SoundWave.Streaming.Data.Lookups;
 
 /// <summary>
 /// Read-only view of a track's audio file in the Catalog schema.

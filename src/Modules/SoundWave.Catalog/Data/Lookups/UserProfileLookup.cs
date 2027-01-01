@@ -1,4 +1,4 @@
-namespace SoundWave.Catalog.Data.Entities.Lookups;
+namespace SoundWave.Catalog.Data.Lookups;
 
 /// <summary>
 /// Read-only cross-module lookup entity for a user profile in the Auth schema.

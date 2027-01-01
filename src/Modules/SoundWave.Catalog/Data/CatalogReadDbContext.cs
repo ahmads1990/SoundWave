@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SoundWave.Catalog.Common;
 using SoundWave.Catalog.Data.Entities;
-using SoundWave.Catalog.Data.Entities.Lookups;
+using SoundWave.Catalog.Data.Lookups;
 using SoundWave.SharedKernel.Data;
 
 namespace SoundWave.Catalog.Data;
